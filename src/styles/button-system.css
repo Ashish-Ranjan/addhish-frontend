@@ -1,0 +1,569 @@
+/* =================================================
+   ENTERPRISE BUTTON SYSTEM
+   Professional Grade Button Components
+   ================================================= */
+
+/* ============ BASE BUTTON STYLES ============ */
+.btn {
+  /* Reset & Foundation */
+  all: unset;
+  box-sizing: border-box;
+  
+  /* Layout */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  
+  /* Typography */
+  font-family: var(--font-family-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  text-decoration: none;
+  white-space: nowrap;
+  
+  /* Spacing */
+  padding: var(--space-3) var(--space-6);
+  min-height: 44px;
+  
+  /* Visual */
+  border: 1px solid transparent;
+  border-radius: var(--radius-button);
+  cursor: pointer;
+  user-select: none;
+  position: relative;
+  overflow: hidden;
+  
+  /* Animation */
+  transition: all var(--transition-base);
+  transform: translateZ(0); /* Hardware acceleration */
+  
+  /* Focus */
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.btn:focus-visible {
+  outline-color: var(--color-primary-500);
+}
+
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* ============ BUTTON SIZES ============ */
+.btn-xs {
+  padding: var(--space-1_5) var(--space-3);
+  font-size: var(--font-size-xs);
+  min-height: 32px;
+  gap: var(--space-1);
+}
+
+.btn-sm {
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--font-size-sm);
+  min-height: 36px;
+  gap: var(--space-1_5);
+}
+
+.btn-base {
+  /* Default size - already defined in .btn */
+}
+
+.btn-lg {
+  padding: var(--space-4) var(--space-8);
+  font-size: var(--font-size-lg);
+  min-height: 52px;
+  gap: var(--space-3);
+}
+
+.btn-xl {
+  padding: var(--space-5) var(--space-10);
+  font-size: var(--font-size-xl);
+  min-height: 60px;
+  gap: var(--space-3);
+}
+
+/* ============ PRIMARY BUTTONS ============ */
+.btn-primary {
+  background: var(--gradient-primary);
+  color: var(--color-neutral-0);
+  border-color: var(--color-primary-600);
+  box-shadow: var(--shadow-button);
+}
+
+.btn-primary::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, var(--color-primary-400) 0%, var(--color-primary-600) 100%);
+  opacity: 0;
+  transition: opacity var(--transition-base);
+}
+
+.btn-primary:hover:not(:disabled) {
+  transform: var(--transform-lift);
+  box-shadow: var(--shadow-button-hover), var(--shadow-primary);
+}
+
+.btn-primary:hover:not(:disabled)::before {
+  opacity: 1;
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: var(--transform-press);
+  box-shadow: var(--shadow-button);
+}
+
+/* ============ SECONDARY BUTTONS ============ */
+.btn-secondary {
+  background: var(--color-neutral-0);
+  color: var(--color-primary-600);
+  border-color: var(--color-primary-600);
+  box-shadow: var(--shadow-button);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--color-primary-50);
+  border-color: var(--color-primary-700);
+  color: var(--color-primary-700);
+  transform: var(--transform-lift);
+  box-shadow: var(--shadow-button-hover);
+}
+
+.btn-secondary:active:not(:disabled) {
+  background: var(--color-primary-100);
+  transform: var(--transform-press);
+}
+
+/* ============ ACCENT/CTA BUTTONS ============ */
+.btn-accent {
+  background: var(--gradient-accent);
+  color: var(--color-neutral-0);
+  border-color: var(--color-accent-600);
+  box-shadow: var(--shadow-button);
+}
+
+.btn-accent::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, var(--color-accent-400) 0%, var(--color-accent-600) 100%);
+  opacity: 0;
+  transition: opacity var(--transition-base);
+}
+
+.btn-accent:hover:not(:disabled) {
+  transform: var(--transform-lift);
+  box-shadow: var(--shadow-button-hover), var(--shadow-accent);
+}
+
+.btn-accent:hover:not(:disabled)::before {
+  opacity: 1;
+}
+
+.btn-accent:active:not(:disabled) {
+  transform: var(--transform-press);
+}
+
+/* ============ SUCCESS BUTTONS ============ */
+.btn-success {
+  background: var(--gradient-secondary);
+  color: var(--color-neutral-0);
+  border-color: var(--color-secondary-600);
+  box-shadow: var(--shadow-button);
+}
+
+.btn-success:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--color-secondary-600) 0%, var(--color-secondary-800) 100%);
+  transform: var(--transform-lift);
+  box-shadow: var(--shadow-button-hover), var(--shadow-secondary);
+}
+
+.btn-success:active:not(:disabled) {
+  transform: var(--transform-press);
+}
+
+/* ============ GHOST BUTTONS ============ */
+.btn-ghost {
+  background: transparent;
+  color: var(--color-neutral-600);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--color-neutral-100);
+  color: var(--color-neutral-900);
+  transform: var(--transform-lift);
+}
+
+.btn-ghost:active:not(:disabled) {
+  background: var(--color-neutral-200);
+  transform: var(--transform-press);
+}
+
+/* ============ OUTLINE BUTTONS ============ */
+.btn-outline {
+  background: transparent;
+  color: var(--color-neutral-700);
+  border-color: var(--color-neutral-300);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-outline:hover:not(:disabled) {
+  background: var(--color-neutral-50);
+  border-color: var(--color-neutral-400);
+  color: var(--color-neutral-900);
+  transform: var(--transform-lift);
+  box-shadow: var(--shadow-button);
+}
+
+.btn-outline:active:not(:disabled) {
+  background: var(--color-neutral-100);
+  transform: var(--transform-press);
+}
+
+/* ============ DANGER/ERROR BUTTONS ============ */
+.btn-danger {
+  background: linear-gradient(135deg, var(--color-error-500) 0%, var(--color-error-700) 100%);
+  color: var(--color-neutral-0);
+  border-color: var(--color-error-600);
+  box-shadow: var(--shadow-button);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--color-error-600) 0%, var(--color-error-800) 100%);
+  transform: var(--transform-lift);
+  box-shadow: var(--shadow-button-hover), 0 10px 15px -3px rgb(239 68 68 / 0.1);
+}
+
+.btn-danger:active:not(:disabled) {
+  transform: var(--transform-press);
+}
+
+/* ============ PREMIUM BUTTONS ============ */
+.btn-premium {
+  background: var(--gradient-premium);
+  color: var(--color-neutral-0);
+  border-color: transparent;
+  box-shadow: var(--shadow-button);
+  position: relative;
+}
+
+.btn-premium::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);
+  opacity: 0;
+  transition: opacity var(--transition-base);
+}
+
+.btn-premium:hover:not(:disabled) {
+  transform: var(--transform-lift);
+  box-shadow: var(--shadow-button-hover), 0 10px 15px -3px rgb(124 58 237 / 0.2);
+}
+
+.btn-premium:hover:not(:disabled)::before {
+  opacity: 1;
+}
+
+.btn-premium:active:not(:disabled) {
+  transform: var(--transform-press);
+}
+
+/* ============ ICON BUTTONS ============ */
+.btn-icon {
+  padding: var(--space-3);
+  min-width: 44px;
+  aspect-ratio: 1;
+}
+
+.btn-icon.btn-sm {
+  padding: var(--space-2);
+  min-width: 36px;
+}
+
+.btn-icon.btn-lg {
+  padding: var(--space-4);
+  min-width: 52px;
+}
+
+/* ============ LOADING STATES ============ */
+.btn-loading {
+  color: transparent;
+  pointer-events: none;
+}
+
+.btn-loading::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--radius-full);
+  animation: btn-spin 0.75s linear infinite;
+}
+
+.btn-loading.btn-sm::after {
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+}
+
+.btn-loading.btn-lg::after {
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+}
+
+@keyframes btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ============ BUTTON GROUPS ============ */
+.btn-group {
+  display: inline-flex;
+  border-radius: var(--radius-button);
+  box-shadow: var(--shadow-button);
+  overflow: hidden;
+}
+
+.btn-group .btn {
+  border-radius: 0;
+  border-right-width: 0;
+  box-shadow: none;
+}
+
+.btn-group .btn:first-child {
+  border-top-left-radius: var(--radius-button);
+  border-bottom-left-radius: var(--radius-button);
+}
+
+.btn-group .btn:last-child {
+  border-top-right-radius: var(--radius-button);
+  border-bottom-right-radius: var(--radius-button);
+  border-right-width: 1px;
+}
+
+.btn-group .btn:not(:last-child) {
+  border-right: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+/* ============ FLOATING ACTION BUTTONS ============ */
+.btn-fab {
+  position: fixed;
+  bottom: var(--space-6);
+  right: var(--space-6);
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-xl);
+  z-index: var(--z-fixed);
+  font-size: var(--font-size-xl);
+}
+
+.btn-fab:hover:not(:disabled) {
+  transform: scale(1.1);
+  box-shadow: var(--shadow-2xl);
+}
+
+.btn-fab:active:not(:disabled) {
+  transform: scale(1.05);
+}
+
+/* ============ RESPONSIVE BUTTON BEHAVIOR ============ */
+@media (max-width: 767px) {
+  .btn-responsive {
+    width: 100%;
+    justify-content: center;
+  }
+  
+  .btn-group {
+    flex-direction: column;
+    width: 100%;
+  }
+  
+  .btn-group .btn {
+    border-radius: 0;
+    border-right-width: 1px;
+    border-bottom-width: 0;
+  }
+  
+  .btn-group .btn:first-child {
+    border-radius: var(--radius-button) var(--radius-button) 0 0;
+  }
+  
+  .btn-group .btn:last-child {
+    border-radius: 0 0 var(--radius-button) var(--radius-button);
+    border-bottom-width: 1px;
+  }
+  
+  .btn-group .btn:not(:last-child) {
+    border-right: 1px solid var(--color-neutral-300);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  }
+  
+  .btn-fab {
+    bottom: var(--space-4);
+    right: var(--space-4);
+    width: 48px;
+    height: 48px;
+    font-size: var(--font-size-lg);
+  }
+}
+
+/* ============ DARK THEME SUPPORT ============ */
+[data-theme="dark"] .btn-secondary {
+  background: var(--color-neutral-25);
+  color: var(--color-primary-400);
+  border-color: var(--color-primary-400);
+}
+
+[data-theme="dark"] .btn-secondary:hover:not(:disabled) {
+  background: var(--color-neutral-50);
+  color: var(--color-primary-300);
+  border-color: var(--color-primary-300);
+}
+
+[data-theme="dark"] .btn-ghost {
+  color: var(--color-neutral-400);
+}
+
+[data-theme="dark"] .btn-ghost:hover:not(:disabled) {
+  background: var(--color-neutral-50);
+  color: var(--color-neutral-200);
+}
+
+[data-theme="dark"] .btn-outline {
+  background: transparent;
+  color: var(--color-neutral-300);
+  border-color: var(--color-neutral-200);
+}
+
+[data-theme="dark"] .btn-outline:hover:not(:disabled) {
+  background: var(--color-neutral-50);
+  color: var(--color-neutral-200);
+  border-color: var(--color-neutral-300);
+}
+
+/* ============ ACCESSIBILITY ENHANCEMENTS ============ */
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .btn::before,
+  .btn-fab {
+    transition: none;
+    transform: none;
+  }
+  
+  .btn:hover:not(:disabled),
+  .btn:active:not(:disabled),
+  .btn-fab:hover:not(:disabled),
+  .btn-fab:active:not(:disabled) {
+    transform: none;
+  }
+  
+  .btn-loading::after {
+    animation: none;
+  }
+}
+
+@media (prefers-contrast: high) {
+  .btn {
+    border-width: 2px;
+  }
+  
+  .btn-primary,
+  .btn-accent,
+  .btn-success,
+  .btn-danger,
+  .btn-premium {
+    border-color: currentColor;
+  }
+}
+
+/* ============ FOCUS STYLES ============ */
+.btn:focus-visible {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: 2px;
+}
+
+.btn-accent:focus-visible {
+  outline-color: var(--color-accent-500);
+}
+
+.btn-success:focus-visible {
+  outline-color: var(--color-secondary-500);
+}
+
+.btn-danger:focus-visible {
+  outline-color: var(--color-error-500);
+}
+
+.btn-premium:focus-visible {
+  outline-color: #7c3aed;
+}
+
+/* ============ PRINT STYLES ============ */
+@media print {
+  .btn {
+    background: white !important;
+    color: black !important;
+    border: 2px solid black !important;
+    box-shadow: none !important;
+    text-decoration: none !important;
+  }
+  
+  .btn-fab {
+    display: none;
+  }
+}
+
+/* ============ UTILITY CLASSES ============ */
+.btn-full {
+  width: 100%;
+}
+
+.btn-auto {
+  width: auto;
+}
+
+.btn-square {
+  aspect-ratio: 1;
+}
+
+.btn-rounded {
+  border-radius: var(--radius-full);
+}
+
+.btn-sharp {
+  border-radius: 0;
+}
+
+.btn-elevated {
+  box-shadow: var(--shadow-lg);
+}
+
+.btn-flat {
+  box-shadow: none;
+}

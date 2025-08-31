@@ -1,0 +1,763 @@
+/* ========================================
+   TouchNavigation - Enterprise Touch Components
+   Responsive design for all device sizes
+   ======================================== */
+
+/* CSS Custom Properties for Touch Navigation */
+:root {
+  /* Touch Navigation Colors */
+  --touch-nav-bg: rgba(255, 255, 255, 0.95);
+  --touch-nav-backdrop: rgba(255, 255, 255, 0.8);
+  --touch-nav-border: rgba(0, 0, 0, 0.1);
+  --touch-nav-text: #1a1a1a;
+  --touch-nav-text-secondary: #6b7280;
+  --touch-nav-active: #3b82f6;
+  --touch-nav-active-bg: rgba(59, 130, 246, 0.1);
+  --touch-nav-hover: rgba(0, 0, 0, 0.05);
+  --touch-nav-shadow: 0 -4px 20px rgba(0, 0, 0, 0.1);
+  --touch-nav-shadow-elevated: 0 8px 32px rgba(0, 0, 0, 0.15);
+  
+  /* Badge Colors */
+  --badge-bg: #ef4444;
+  --badge-text: #ffffff;
+  
+  /* FAB Colors */
+  --fab-primary: #3b82f6;
+  --fab-primary-hover: #2563eb;
+  --fab-secondary: #6b7280;
+  --fab-accent: #10b981;
+  --fab-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+  --fab-shadow-elevated: 0 8px 25px rgba(0, 0, 0, 0.2);
+  
+  /* Pull to Refresh Colors */
+  --pull-indicator-bg: rgba(255, 255, 255, 0.9);
+  --pull-text: #6b7280;
+  --pull-icon: #9ca3af;
+  --pull-ready: #10b981;
+  --pull-refreshing: #3b82f6;
+  
+  /* Spacing and Sizing */
+  --touch-target-min: 44px;
+  --nav-height: 70px;
+  --fab-size-small: 48px;
+  --fab-size-medium: 56px;
+  --fab-size-large: 64px;
+  --carousel-height: 200px;
+  
+  /* Animation Timing */
+  --animation-fast: 0.15s;
+  --animation-normal: 0.25s;
+  --animation-slow: 0.35s;
+  --animation-easing: cubic-bezier(0.4, 0, 0.2, 1);
+  --animation-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+
+/* Dark Mode Support */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --touch-nav-bg: rgba(17, 24, 39, 0.95);
+    --touch-nav-backdrop: rgba(17, 24, 39, 0.8);
+    --touch-nav-border: rgba(255, 255, 255, 0.1);
+    --touch-nav-text: #f9fafb;
+    --touch-nav-text-secondary: #9ca3af;
+    --touch-nav-hover: rgba(255, 255, 255, 0.05);
+    --touch-nav-shadow: 0 -4px 20px rgba(0, 0, 0, 0.3);
+    --pull-indicator-bg: rgba(17, 24, 39, 0.9);
+  }
+}
+
+/* ========================================
+   Main Touch Navigation Component
+   ======================================== */
+
+.touch-navigation {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  width: 100vw;
+  height: var(--nav-height);
+  background: var(--touch-nav-backdrop);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid var(--touch-nav-border);
+  box-shadow: var(--touch-nav-shadow);
+  z-index: 900;
+  contain: layout style paint;
+  will-change: transform, opacity;
+}
+
+.nav-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  width: 100%;
+  height: 100%;
+  padding: 0 clamp(8px, 2vw, 16px);
+  max-width: none;
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  padding: 6px 8px;
+  background: transparent;
+  border: none;
+  border-radius: 12px;
+  color: var(--touch-nav-text-secondary);
+  cursor: pointer;
+  transition: all var(--animation-normal) var(--animation-easing);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  contain: layout style paint;
+}
+
+.nav-item:hover {
+  background: var(--touch-nav-hover);
+  transform: translateY(-2px);
+}
+
+.nav-item:active {
+  transform: translateY(0) scale(0.95);
+}
+
+.nav-item.active {
+  color: var(--touch-nav-active);
+  background: var(--touch-nav-active-bg);
+}
+
+.nav-icon {
+  position: relative;
+  font-size: 20px;
+  line-height: 1;
+  margin-bottom: 4px;
+  transition: transform var(--animation-normal) var(--animation-easing);
+}
+
+.nav-item:hover .nav-icon {
+  transform: scale(1.1);
+}
+
+.nav-label {
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  opacity: 0.8;
+  transition: opacity var(--animation-normal) var(--animation-easing);
+}
+
+.nav-item.active .nav-label {
+  opacity: 1;
+  font-weight: 600;
+}
+
+.nav-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--badge-bg);
+  color: var(--badge-text);
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 9px;
+  padding: 0 4px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  animation: badge-bounce var(--animation-slow) var(--animation-bounce);
+}
+
+.nav-indicator {
+  position: absolute;
+  bottom: -1px;
+  left: 50%;
+  width: 20px;
+  height: 3px;
+  background: var(--touch-nav-active);
+  border-radius: 2px 2px 0 0;
+  transform: translateX(-50%);
+}
+
+@keyframes badge-bounce {
+  0%, 20%, 53%, 80%, 100% {
+    transform: scale(1);
+  }
+  40%, 43% {
+    transform: scale(1.3);
+  }
+  70% {
+    transform: scale(1.1);
+  }
+}
+
+/* ========================================
+   Floating Action Button
+   ======================================== */
+
+.floating-action-button {
+  position: fixed;
+  z-index: 950;
+  contain: layout style paint;
+  will-change: transform;
+}
+
+.floating-action-button.bottom-right {
+  bottom: clamp(20px, 5vw, 80px);
+  right: clamp(16px, 4vw, 20px);
+}
+
+.floating-action-button.bottom-left {
+  bottom: clamp(20px, 5vw, 80px);
+  left: clamp(16px, 4vw, 20px);
+}
+
+.floating-action-button.top-right {
+  top: clamp(80px, 15vw, 100px);
+  right: clamp(16px, 4vw, 20px);
+}
+
+.floating-action-button.top-left {
+  top: clamp(80px, 15vw, 100px);
+  left: clamp(16px, 4vw, 20px);
+}
+
+.fab-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--fab-primary);
+  border: none;
+  border-radius: 50%;
+  color: white;
+  cursor: pointer;
+  transition: all var(--animation-normal) var(--animation-easing);
+  box-shadow: var(--fab-shadow);
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform, box-shadow;
+  contain: layout style paint;
+}
+
+.floating-action-button.small .fab-button {
+  width: var(--fab-size-small);
+  height: var(--fab-size-small);
+}
+
+.floating-action-button.medium .fab-button {
+  width: var(--fab-size-medium);
+  height: var(--fab-size-medium);
+}
+
+.floating-action-button.large .fab-button {
+  width: var(--fab-size-large);
+  height: var(--fab-size-large);
+}
+
+.floating-action-button.secondary .fab-button {
+  background: var(--fab-secondary);
+}
+
+.floating-action-button.accent .fab-button {
+  background: var(--fab-accent);
+}
+
+.fab-button:hover {
+  box-shadow: var(--fab-shadow-elevated);
+  transform: scale(1.05);
+}
+
+.fab-button:active {
+  transform: scale(0.95);
+}
+
+.fab-icon {
+  font-size: clamp(18px, 4vw, 24px);
+  line-height: 1;
+}
+
+.fab-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--badge-bg);
+  color: var(--badge-text);
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 10px;
+  padding: 0 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.fab-tooltip {
+  position: absolute;
+  top: 50%;
+  background: var(--touch-nav-text);
+  color: var(--touch-nav-bg);
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: var(--touch-nav-shadow);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.floating-action-button.bottom-right .fab-tooltip,
+.floating-action-button.top-right .fab-tooltip {
+  right: 100%;
+  margin-right: 12px;
+}
+
+.floating-action-button.bottom-left .fab-tooltip,
+.floating-action-button.top-left .fab-tooltip {
+  left: 100%;
+  margin-left: 12px;
+}
+
+.fab-tooltip::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 0;
+  height: 0;
+  border: 6px solid transparent;
+  transform: translateY(-50%);
+}
+
+.floating-action-button.bottom-right .fab-tooltip::after,
+.floating-action-button.top-right .fab-tooltip::after {
+  left: 100%;
+  border-left-color: var(--touch-nav-text);
+}
+
+.floating-action-button.bottom-left .fab-tooltip::after,
+.floating-action-button.top-left .fab-tooltip::after {
+  right: 100%;
+  border-right-color: var(--touch-nav-text);
+}
+
+/* ========================================
+   Swipeable Carousel
+   ======================================== */
+
+.swipeable-carousel {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  contain: layout style paint;
+}
+
+.carousel-container {
+  position: relative;
+  width: 100%;
+  height: var(--carousel-height);
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--touch-nav-bg);
+}
+
+.carousel-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+  contain: layout style paint;
+}
+
+.carousel-slide {
+  flex: 0 0 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.carousel-dots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 0 20px;
+}
+
+.carousel-dot {
+  width: 8px;
+  height: 8px;
+  border: none;
+  border-radius: 50%;
+  background: var(--touch-nav-text-secondary);
+  opacity: 0.3;
+  cursor: pointer;
+  transition: all var(--animation-normal) var(--animation-easing);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.carousel-dot:hover {
+  opacity: 0.6;
+  transform: scale(1.2);
+}
+
+.carousel-dot.active {
+  opacity: 1;
+  background: var(--touch-nav-active);
+  transform: scale(1.3);
+}
+
+.carousel-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: var(--touch-target-min);
+  height: var(--touch-target-min);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--touch-nav-backdrop);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--touch-nav-border);
+  border-radius: 50%;
+  color: var(--touch-nav-text);
+  font-size: 20px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all var(--animation-normal) var(--animation-easing);
+  z-index: 10;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.carousel-arrow:hover:not(:disabled) {
+  background: var(--touch-nav-bg);
+  transform: translateY(-50%) scale(1.1);
+  box-shadow: var(--touch-nav-shadow);
+}
+
+.carousel-arrow:active:not(:disabled) {
+  transform: translateY(-50%) scale(0.95);
+}
+
+.carousel-arrow:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.carousel-arrow-prev {
+  left: 12px;
+}
+
+.carousel-arrow-next {
+  right: 12px;
+}
+
+/* ========================================
+   Pull to Refresh
+   ======================================== */
+
+.pull-to-refresh {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  contain: layout style paint;
+}
+
+.pull-indicator {
+  position: relative;
+  width: 100%;
+  background: var(--pull-indicator-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--touch-nav-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  will-change: height;
+}
+
+.pull-icon {
+  font-size: 24px;
+  color: var(--pull-icon);
+  margin-bottom: 8px;
+  transition: all var(--animation-normal) var(--animation-easing);
+  will-change: transform, color;
+}
+
+.pull-icon.ready {
+  color: var(--pull-ready);
+  transform: scale(1.2);
+}
+
+.pull-icon.refreshing {
+  color: var(--pull-refreshing);
+}
+
+.pull-text {
+  font-size: 14px;
+  color: var(--pull-text);
+  font-weight: 500;
+  text-align: center;
+  opacity: 0.8;
+  transition: opacity var(--animation-normal) var(--animation-easing);
+}
+
+.content {
+  width: 100%;
+  min-height: 100vh;
+  will-change: transform;
+  contain: layout style paint;
+}
+
+/* ========================================
+   Responsive Design - Mobile First
+   ======================================== */
+
+/* Small Mobile Devices: 320px - 374px */
+@media (max-width: 374px) {
+  :root {
+    --nav-height: 65px;
+    --fab-size-small: 44px;
+    --fab-size-medium: 52px;
+    --fab-size-large: 60px;
+  }
+  
+  .nav-item {
+    min-width: 40px;
+    padding: 4px 6px;
+  }
+  
+  .nav-icon {
+    font-size: 18px;
+    margin-bottom: 2px;
+  }
+  
+  .nav-label {
+    font-size: 9px;
+  }
+  
+  .fab-icon {
+    font-size: 16px;
+  }
+}
+
+/* Standard Mobile Devices: 375px - 414px */
+@media (min-width: 375px) and (max-width: 414px) {
+  .nav-container {
+    padding: 0 12px;
+  }
+  
+  .floating-action-button.bottom-right,
+  .floating-action-button.bottom-left {
+    bottom: 24px;
+  }
+}
+
+/* Large Mobile Devices: 415px - 767px */
+@media (min-width: 415px) and (max-width: 767px) {
+  .nav-container {
+    padding: 0 16px;
+  }
+  
+  .nav-item {
+    min-width: 48px;
+    padding: 6px 10px;
+  }
+  
+  .nav-label {
+    font-size: 11px;
+  }
+}
+
+/* Tablet Devices: 768px - 1024px */
+@media (min-width: 768px) and (max-width: 1024px) {
+  :root {
+    --nav-height: 75px;
+    --fab-size-medium: 60px;
+    --fab-size-large: 68px;
+  }
+  
+  .nav-container {
+    padding: 0 24px;
+    max-width: none;
+  }
+  
+  .nav-item {
+    min-width: 52px;
+    padding: 8px 12px;
+  }
+  
+  .nav-icon {
+    font-size: 22px;
+    margin-bottom: 6px;
+  }
+  
+  .nav-label {
+    font-size: 12px;
+  }
+  
+  .floating-action-button.bottom-right,
+  .floating-action-button.bottom-left {
+    bottom: 32px;
+  }
+  
+  .carousel-container {
+    height: 250px;
+  }
+}
+
+/* Desktop Devices: 1025px - 1440px */
+@media (min-width: 1025px) and (max-width: 1440px) {
+  .touch-navigation {
+    /* Hide on desktop by default, show only if needed */
+    display: none;
+  }
+  
+  .floating-action-button.bottom-right,
+  .floating-action-button.bottom-left {
+    bottom: 40px;
+    right: 32px;
+  }
+  
+  .fab-button:hover {
+    transform: scale(1.1);
+  }
+}
+
+/* Large Desktop: 1441px - 1920px */
+@media (min-width: 1441px) and (max-width: 1920px) {
+  .floating-action-button {
+    right: 40px;
+    bottom: 48px;
+  }
+  
+  .carousel-container {
+    height: 300px;
+    max-width: none;
+  }
+}
+
+/* Ultra-wide Screens: 1921px+ */
+@media (min-width: 1921px) {
+  .floating-action-button {
+    right: clamp(40px, 3vw, 60px);
+    bottom: clamp(48px, 3vh, 80px);
+  }
+  
+  .carousel-container {
+    height: 350px;
+  }
+}
+
+/* ========================================
+   Accessibility & Performance
+   ======================================== */
+
+/* Reduced Motion Support */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  
+  .pull-icon.refreshing {
+    animation: none !important;
+  }
+}
+
+/* High Contrast Mode Support */
+@media (prefers-contrast: high) {
+  :root {
+    --touch-nav-border: currentColor;
+    --touch-nav-shadow: 0 0 0 2px currentColor;
+  }
+  
+  .nav-item {
+    border: 2px solid transparent;
+  }
+  
+  .nav-item:focus,
+  .nav-item:hover {
+    border-color: currentColor;
+  }
+}
+
+/* Focus Management for Keyboard Navigation */
+.nav-item:focus,
+.fab-button:focus,
+.carousel-dot:focus,
+.carousel-arrow:focus {
+  outline: 2px solid var(--touch-nav-active);
+  outline-offset: 2px;
+}
+
+/* Touch Device Optimizations */
+@media (hover: none) and (pointer: coarse) {
+  .nav-item:hover,
+  .fab-button:hover,
+  .carousel-dot:hover,
+  .carousel-arrow:hover {
+    transform: none;
+    background: var(--touch-nav-hover);
+  }
+  
+  .nav-item:active,
+  .fab-button:active {
+    transform: scale(0.95);
+  }
+}
+
+/* Performance Optimizations */
+.touch-navigation,
+.floating-action-button,
+.swipeable-carousel {
+  backface-visibility: hidden;
+  perspective: 1000px;
+}
+
+/* Landscape Orientation Adjustments */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --nav-height: 60px;
+  }
+  
+  .nav-label {
+    display: none;
+  }
+  
+  .nav-item {
+    padding: 8px;
+  }
+  
+  .floating-action-button.bottom-right,
+  .floating-action-button.bottom-left {
+    bottom: 16px;
+  }
+}
+
+/* Print Styles */
+@media print {
+  .touch-navigation,
+  .floating-action-button {
+    display: none !important;
+  }
+}

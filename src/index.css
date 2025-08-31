@@ -1,13 +1,24 @@
+/* =================================================
+   ENTERPRISE E-COMMERCE CSS IMPORTS
+   Professional Grade Design System
+   ================================================= */
+
+/* Core Design System */
+@import './styles/design-tokens.css';
+@import './styles/button-system.css';
+@import './styles/loading-system.css';
+@import './styles/form-system.css';
+
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
+  font-family: var(--font-family-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  background: var(--surface-background);
+  color: var(--color-neutral-700);
+  line-height: var(--line-height-normal);
 }
 
 code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+  font-family: var(--font-family-mono);
 }
