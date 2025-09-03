@@ -1,0 +1,44 @@
+# Cart Fragments
+fragment CartItemCard on CartItem {
+  id
+  productId
+  variantId
+  qty
+  unitPrice
+  title
+  image
+  currency
+  attributes
+  created_at
+  updated_at
+}
+
+fragment CartDetails on Cart {
+  id
+  userId
+  sessionId
+  currency
+  subtotal
+  shipping
+  tax
+  total
+  lockedUntil
+  updated_at
+  items {
+    ...CartItemCard
+  }
+}
+
+fragment CartSummary on Cart {
+  id
+  currency
+  subtotal
+  shipping
+  tax
+  total
+  items {
+    id
+    qty
+    unitPrice
+  }
+}

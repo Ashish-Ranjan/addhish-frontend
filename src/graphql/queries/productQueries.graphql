@@ -1,0 +1,83 @@
+# Import fragments
+#import "../fragments/productFragments.graphql"
+#import "../fragments/categoryFragments.graphql"
+
+# Product Queries
+query GetAllProducts($limit: Int = 20, $offset: Int = 0) {
+  getAllProducts(limit: $limit, offset: $offset) {
+    items {
+      ...ProductCard
+    }
+    total
+    hasMore
+  }
+}
+
+query GetProductDetails($id: String!) {
+  product(id: $id) {
+    ...ProductDetails
+  }
+}
+
+query SearchProducts($input: AdvancedSearchInput!) {
+  searchProducts(input: $input) {
+    items {
+      ...ProductCard
+    }
+    total
+    hasMore
+    searchId
+    took
+    facets {
+      categories {
+        value
+        count
+        selected
+      }
+      brands {
+        value
+        count
+        selected
+      }
+      priceRanges {
+        min
+        max
+        count
+        selected
+      }
+      availability {
+        value
+        count
+        selected
+      }
+      tags {
+        value
+        count
+        selected
+      }
+    }
+    suggestions {
+      text
+      type
+      score
+      context
+    }
+  }
+}
+
+query GetPopularSearchTerms($limit: Int = 10, $category: String) {
+  getPopularSearchTerms(limit: $limit, category: $category)
+}
+
+query GetSearchSuggestions($prefix: String!, $context: SearchContext) {
+  getSearchSuggestions(prefix: $prefix, context: $context) {
+    success
+    message
+    suggestions {
+      text
+      type
+      score
+      context
+    }
+  }
+}

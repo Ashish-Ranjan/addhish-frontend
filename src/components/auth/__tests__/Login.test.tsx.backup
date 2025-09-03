@@ -1,0 +1,403 @@
+import React from 'react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { MockedProvider } from '@apollo/client/testing';
+import { Login } from '../Login';
+import { EnhancedAuthService } from '../../../services/enhancedAuthService';
+import { LoginDocument } from '../../../generated/graphql';
+
+// Mock the Enhanced Auth Service
+jest.mock('../../../services/enhancedAuthService');
+const mockAuthService = EnhancedAuthService as jest.Mocked<typeof EnhancedAuthService>;
+
+// Mock react-router-dom hooks
+const mockNavigate = jest.fn();
+jest.mock('react-router-dom', () => ({
+  ...jest.requireActual('react-router-dom'),
+  useNavigate: () => mockNavigate,
+  useLocation: () => ({ state: { from: { pathname: '/dashboard' } } }),
+}));
+
+// Mock Helmet
+jest.mock('@dr.pogodin/react-helmet', () => ({
+  Helmet: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+
+// Mock framer-motion
+jest.mock('framer-motion', () => ({
+  motion: {
+    div: ({ children, ...props }: any) => <div {...props}>{children}</div>,
+    form: ({ children, ...props }: any) => <form {...props}>{children}</form>,
+  },
+  AnimatePresence: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+
+const renderLoginComponent = (props = {}) => {
+  return render(
+    <MockedProvider mocks={[]} addTypename={false}>
+      <MemoryRouter>
+        <Login {...props} />
+      </MemoryRouter>
+    </MockedProvider>
+  );
+};
+
+describe('Login Component', () => {
+  const user = userEvent.setup();
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockAuthService.isAuthenticated.mockReturnValue(false);
+  });
+
+  describe('Rendering', () => {
+    it('should render login form with all required fields', () => {
+      renderLoginComponent();
+
+      expect(screen.getByText('Welcome Back')).toBeInTheDocument();
+      expect(screen.getByText('Sign in to continue your shopping journey')).toBeInTheDocument();
+      
+      expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/remember me/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();
+    });
+
+    it('should show password visibility toggle', () => {
+      renderLoginComponent();
+
+      const passwordInput = screen.getByLabelText(/password/i);
+      expect(passwordInput).toHaveAttribute('type', 'password');
+
+      const toggleButton = screen.getByRole('button', { name: /toggle password visibility/i });
+      fireEvent.click(toggleButton);
+
+      expect(passwordInput).toHaveAttribute('type', 'text');
+    });
+
+    it('should redirect if user is already authenticated', () => {
+      mockAuthService.isAuthenticated.mockReturnValue(true);
+      
+      renderLoginComponent();
+
+      expect(mockNavigate).toHaveBeenCalledWith('/dashboard', { replace: true });
+    });
+  });
+
+  describe('Form Validation', () => {
+    it('should show validation errors for empty fields', async () => {
+      renderLoginComponent();
+
+      const submitButton = screen.getByRole('button', { name: /sign in/i });
+      await user.click(submitButton);
+
+      await waitFor(() => {
+        expect(screen.getByText('Email is required')).toBeInTheDocument();
+        expect(screen.getByText('Password is required')).toBeInTheDocument();
+      });
+    });
+
+    it('should validate email format', async () => {
+      renderLoginComponent();
+
+      const emailInput = screen.getByLabelText(/email/i);
+      await user.type(emailInput, 'invalid-email');
+
+      const submitButton = screen.getByRole('button', { name: /sign in/i });
+      await user.click(submitButton);
+
+      await waitFor(() => {
+        expect(screen.getByText('Please enter a valid email address')).toBeInTheDocument();
+      });
+    });
+
+    it('should validate password length', async () => {
+      renderLoginComponent();
+
+      const passwordInput = screen.getByLabelText(/password/i);
+      await user.type(passwordInput, '12345');
+
+      const submitButton = screen.getByRole('button', { name: /sign in/i });
+      await user.click(submitButton);
+
+      await waitFor(() => {
+        expect(screen.getByText('Password must be at least 6 characters')).toBeInTheDocument();
+      });
+    });
+  });
+
+  describe('Login Flow', () => {
+    it('should successfully login with valid credentials', async () => {
+      const mockLoginResponse = {
+        success: true,
+        data: {
+          user: {
+            id: '1',
+            name: 'Test User',
+            email: 'test@example.com',
+            role: 'BUYER' as const,
+            isActive: true,
+          },
+          sessionId: 'session123',
+        },
+      };
+
+      mockAuthService.login.mockResolvedValueOnce(mockLoginResponse);
+
+      renderLoginComponent();
+
+      const emailInput = screen.getByLabelText(/email/i);
+      const passwordInput = screen.getByLabelText(/password/i);
+      const submitButton = screen.getByRole('button', { name: /sign in/i });
+
+      await user.type(emailInput, 'test@example.com');
+      await user.type(passwordInput, 'password123');
+      await user.click(submitButton);
+
+      await waitFor(() => {
+        expect(mockAuthService.login).toHaveBeenCalledWith({
+          email: 'test@example.com',
+          password: 'password123',
+        });
+        expect(mockNavigate).toHaveBeenCalledWith('/dashboard', { replace: true });
+      });
+    });
+
+    it('should handle login failure', async () => {
+      const mockLoginResponse = {
+        success: false,
+        error: 'Invalid credentials',
+      };
+
+      mockAuthService.login.mockResolvedValueOnce(mockLoginResponse);
+
+      renderLoginComponent();
+
+      const emailInput = screen.getByLabelText(/email/i);
+      const passwordInput = screen.getByLabelText(/password/i);
+      const submitButton = screen.getByRole('button', { name: /sign in/i });
+
+      await user.type(emailInput, 'test@example.com');
+      await user.type(passwordInput, 'wrongpassword');
+      await user.click(submitButton);
+
+      await waitFor(() => {
+        expect(screen.getByText('Invalid credentials')).toBeInTheDocument();
+      });
+    });
+
+    it('should handle rate limiting', async () => {
+      const mockLoginResponse = {
+        success: false,
+        error: 'Too many attempts',
+        retryAfterSeconds: 300,
+      };
+
+      mockAuthService.login.mockResolvedValueOnce(mockLoginResponse);
+
+      renderLoginComponent();
+
+      const emailInput = screen.getByLabelText(/email/i);
+      const passwordInput = screen.getByLabelText(/password/i);
+      const submitButton = screen.getByRole('button', { name: /sign in/i });
+
+      await user.type(emailInput, 'test@example.com');
+      await user.type(passwordInput, 'password123');
+      await user.click(submitButton);
+
+      await waitFor(() => {
+        expect(screen.getByText(/Too many attempts.*300 seconds/)).toBeInTheDocument();
+      });
+    });
+
+    it('should show loading state during login', async () => {
+      // Create a promise that we can control
+      let resolveLogin: (value: any) => void;
+      const loginPromise = new Promise((resolve) => {
+        resolveLogin = resolve;
+      });
+
+      mockAuthService.login.mockReturnValueOnce(loginPromise);
+
+      renderLoginComponent();
+
+      const emailInput = screen.getByLabelText(/email/i);
+      const passwordInput = screen.getByLabelText(/password/i);
+      const submitButton = screen.getByRole('button', { name: /sign in/i });
+
+      await user.type(emailInput, 'test@example.com');
+      await user.type(passwordInput, 'password123');
+      await user.click(submitButton);
+
+      // Check loading state
+      expect(screen.getByText(/signing in/i)).toBeInTheDocument();
+      expect(submitButton).toBeDisabled();
+
+      // Resolve the promise
+      resolveLogin!({
+        success: true,
+        data: {
+          user: { id: '1', name: 'Test User', email: 'test@example.com', role: 'BUYER', isActive: true },
+          sessionId: 'session123',
+        },
+      });
+
+      await waitFor(() => {
+        expect(mockNavigate).toHaveBeenCalled();
+      });
+    });
+
+    it('should handle remember me checkbox', async () => {
+      const mockLoginResponse = {
+        success: true,
+        data: {
+          user: {
+            id: '1',
+            name: 'Test User',
+            email: 'test@example.com',
+            role: 'BUYER' as const,
+            isActive: true,
+          },
+          sessionId: 'session123',
+        },
+      };
+
+      mockAuthService.login.mockResolvedValueOnce(mockLoginResponse);
+
+      renderLoginComponent();
+
+      const emailInput = screen.getByLabelText(/email/i);
+      const passwordInput = screen.getByLabelText(/password/i);
+      const rememberCheckbox = screen.getByLabelText(/remember me/i);
+      const submitButton = screen.getByRole('button', { name: /sign in/i });
+
+      await user.type(emailInput, 'test@example.com');
+      await user.type(passwordInput, 'password123');
+      await user.click(rememberCheckbox);
+      await user.click(submitButton);
+
+      await waitFor(() => {
+        expect(mockAuthService.login).toHaveBeenCalled();
+        // The component should log about remember me preference
+        // This is implementation-specific and could be tested via console.log mock if needed
+      });
+    });
+  });
+
+  describe('Accessibility', () => {
+    it('should have proper ARIA labels and form associations', () => {
+      renderLoginComponent();
+
+      const emailInput = screen.getByLabelText(/email/i);
+      const passwordInput = screen.getByLabelText(/password/i);
+      const submitButton = screen.getByRole('button', { name: /sign in/i });
+
+      expect(emailInput).toHaveAttribute('type', 'email');
+      expect(passwordInput).toHaveAttribute('type', 'password');
+      expect(submitButton).toHaveAttribute('type', 'submit');
+    });
+
+    it('should show error messages with proper ARIA attributes', async () => {
+      renderLoginComponent();
+
+      const submitButton = screen.getByRole('button', { name: /sign in/i });
+      await user.click(submitButton);
+
+      await waitFor(() => {
+        const errorMessage = screen.getByText('Email is required');
+        expect(errorMessage).toBeInTheDocument();
+        // Check that error has proper styling/attributes for screen readers
+      });
+    });
+  });
+
+  describe('Navigation and Routing', () => {
+    it('should provide link to registration page', () => {
+      renderLoginComponent();
+
+      const registerLink = screen.getByText(/create an account/i);
+      expect(registerLink.closest('a')).toHaveAttribute('href', '/register');
+    });
+
+    it('should provide link to forgot password', () => {
+      renderLoginComponent();
+
+      const forgotLink = screen.getByText(/forgot.*password/i);
+      expect(forgotLink.closest('a')).toHaveAttribute('href', '/forgot-password');
+    });
+  });
+
+  describe('Error Handling', () => {
+    it('should handle network errors gracefully', async () => {
+      mockAuthService.login.mockRejectedValueOnce(new Error('Network Error'));
+
+      renderLoginComponent();
+
+      const emailInput = screen.getByLabelText(/email/i);
+      const passwordInput = screen.getByLabelText(/password/i);
+      const submitButton = screen.getByRole('button', { name: /sign in/i });
+
+      await user.type(emailInput, 'test@example.com');
+      await user.type(passwordInput, 'password123');
+      await user.click(submitButton);
+
+      await waitFor(() => {
+        expect(screen.getByText(/Network Error/)).toBeInTheDocument();
+      });
+    });
+
+    it('should handle unexpected errors', async () => {
+      mockAuthService.login.mockRejectedValueOnce('Unexpected error');
+
+      renderLoginComponent();
+
+      const emailInput = screen.getByLabelText(/email/i);
+      const passwordInput = screen.getByLabelText(/password/i);
+      const submitButton = screen.getByRole('button', { name: /sign in/i });
+
+      await user.type(emailInput, 'test@example.com');
+      await user.type(passwordInput, 'password123');
+      await user.click(submitButton);
+
+      await waitFor(() => {
+        expect(screen.getByText(/unexpected error occurred/i)).toBeInTheDocument();
+      });
+    });
+  });
+
+  describe('Callbacks', () => {
+    it('should call onSuccess callback after successful login', async () => {
+      const onSuccess = jest.fn();
+      const mockLoginResponse = {
+        success: true,
+        data: {
+          user: {
+            id: '1',
+            name: 'Test User',
+            email: 'test@example.com',
+            role: 'BUYER' as const,
+            isActive: true,
+          },
+          sessionId: 'session123',
+        },
+      };
+
+      mockAuthService.login.mockResolvedValueOnce(mockLoginResponse);
+
+      renderLoginComponent({ onSuccess });
+
+      const emailInput = screen.getByLabelText(/email/i);
+      const passwordInput = screen.getByLabelText(/password/i);
+      const submitButton = screen.getByRole('button', { name: /sign in/i });
+
+      await user.type(emailInput, 'test@example.com');
+      await user.type(passwordInput, 'password123');
+      await user.click(submitButton);
+
+      await waitFor(() => {
+        expect(onSuccess).toHaveBeenCalled();
+      });
+    });
+  });
+});

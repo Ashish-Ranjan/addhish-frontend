@@ -1,0 +1,58 @@
+# Product Fragments
+fragment ProductCard on Product {
+  id
+  name
+  description
+  price
+  stock
+  images
+  tags
+  is_visible
+  status
+  category_id
+  created_at
+}
+
+fragment ProductDetails on Product {
+  id
+  name
+  description
+  price
+  stock
+  images
+  tags
+  attributes
+  is_visible
+  status
+  category_id
+  gender
+  owner_id
+  published_at
+  unpublished_at
+  created_at
+  variants {
+    id
+    sku
+    price
+    stock
+    status
+    options
+    images
+    product_id
+    created_at
+    updated_at
+  }
+}
+
+fragment ProductVariantCard on ProductVariant {
+  id
+  sku
+  price
+  stock
+  status
+  options
+  images
+  product_id
+  created_at
+  updated_at
+}

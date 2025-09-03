@@ -5,6 +5,19 @@ import { CompactSocialProof } from './SocialProof';
 import { useAnalytics, useComponentAnalytics } from '../../hooks/useAnalytics';
 import './ProductCard.css';
 
+// Trust indicators and conversion elements
+interface TrustIndicator {
+  type: 'security' | 'shipping' | 'returns' | 'warranty' | 'verified';
+  text: string;
+  icon: string;
+}
+
+interface UrgencyIndicator {
+  type: 'limited_time' | 'low_stock' | 'trending' | 'flash_sale';
+  text: string;
+  color: 'red' | 'orange' | 'green';
+}
+
 export const ProductCard: React.FC<ProductCardProps> = ({
   product,
   onAddToCart,
@@ -108,6 +121,63 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     }).format(price);
   };
 
+  // Trust indicators based on product attributes
+  const getTrustIndicators = (): TrustIndicator[] => {
+    const indicators: TrustIndicator[] = [];
+    
+    // Add security badge for electronics
+    if (product.category_id?.includes('electronics')) {
+      indicators.push({ type: 'security', text: 'Secure Checkout', icon: '🔒' });
+    }
+    
+    // Add shipping for all products
+    indicators.push({ type: 'shipping', text: 'Free Delivery', icon: '🚚' });
+    
+    // Add returns guarantee
+    indicators.push({ type: 'returns', text: '30-Day Returns', icon: '↩️' });
+    
+    // Add warranty for expensive items
+    if (product.price > 10000) {
+      indicators.push({ type: 'warranty', text: '1 Year Warranty', icon: '🛡️' });
+    }
+    
+    return indicators.slice(0, 2); // Show max 2 indicators
+  };
+
+  // Urgency indicators for conversion optimization
+  const getUrgencyIndicators = (): UrgencyIndicator[] => {
+    const indicators: UrgencyIndicator[] = [];
+    
+    // Low stock urgency
+    if (isLowStock) {
+      indicators.push({
+        type: 'low_stock',
+        text: `Only ${product.stock} left!`,
+        color: 'red'
+      });
+    }
+    
+    // Flash sale (mock data)
+    if (discountPercentage > 20) {
+      indicators.push({
+        type: 'flash_sale',
+        text: 'Flash Sale - Limited Time!',
+        color: 'orange'
+      });
+    }
+    
+    // Trending (mock data based on views)
+    if (product.price > 5000 && product.price < 15000) {
+      indicators.push({
+        type: 'trending',
+        text: '🔥 Trending Now',
+        color: 'green'
+      });
+    }
+    
+    return indicators.slice(0, 1); // Show max 1 urgency indicator
+  };
+
   const calculateDiscountPercentage = () => {
     // Mock original price for demo - in real app, this would come from product data
     const originalPrice = product.price * 1.25;
@@ -141,6 +211,28 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const isOutOfStock = product.stock <= 0;
   const isLowStock = product.stock > 0 && product.stock <= 5;
   const discountPercentage = calculateDiscountPercentage();
+  const trustIndicators = getTrustIndicators();
+  const urgencyIndicators = getUrgencyIndicators();
+  
+  // Calculate savings amount
+  const savingsAmount = useMemo(() => {
+    if (discountPercentage > 0) {
+      const originalPrice = product.price * 1.25;
+      return originalPrice - product.price;
+    }
+    return 0;
+  }, [product.price, discountPercentage]);
+  
+  // Mock recent activity for social proof
+  const recentActivity = useMemo(() => {
+    const activities = [
+      '12 people bought this in last hour',
+      '89% customers recommend this',
+      'Top rated in category',
+      '45 people are viewing this now'
+    ];
+    return activities[Math.floor(Math.random() * activities.length)];
+  }, []);
 
   return (
     <motion.article 
@@ -164,22 +256,46 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           onLoad={handleImageLoad}
         />
         
-        {/* Product Badges */}
+        {/* Enhanced Product Badges with Conversion Optimization */}
         <div className="product-badges">
           {isOutOfStock && (
             <span className="badge badge-out-of-stock">Out of Stock</span>
           )}
-          {!isOutOfStock && isLowStock && (
-            <span className="badge badge-low-stock">Only {product.stock} left</span>
-          )}
+          {urgencyIndicators.map((indicator, index) => (
+            <motion.span 
+              key={index}
+              className={`badge badge-urgency badge-${indicator.color}`}
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ delay: 0.3, type: 'spring', bounce: 0.4 }}
+            >
+              {indicator.text}
+            </motion.span>
+          ))}
           {discountPercentage > 0 && !isOutOfStock && (
-            <span className="badge badge-discount">{discountPercentage}% OFF</span>
+            <motion.span 
+              className="badge badge-discount"
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={{ type: 'spring', bounce: 0.5 }}
+            >
+              {discountPercentage}% OFF
+              {savingsAmount > 1000 && (
+                <span className="savings-amount">Save ₹{Math.round(savingsAmount)}</span>
+              )}
+            </motion.span>
           )}
           {product.tags?.includes('new') && (
-            <span className="badge badge-new">New</span>
+            <span className="badge badge-new">New Arrival</span>
           )}
           {product.tags?.includes('hot') && (
-            <span className="badge badge-hot">Hot</span>
+            <motion.span 
+              className="badge badge-trending"
+              animate={{ scale: [1, 1.05, 1] }}
+              transition={{ duration: 2, repeat: Infinity }}
+            >
+              🔥 Trending
+            </motion.span>
           )}
         </div>
 
@@ -231,18 +347,27 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         </div>
         
         <div className="product-pricing">
-          <span className="current-price">
-            {formatPrice(product.price)}
-          </span>
-          {discountPercentage > 0 && (
-            <>
-              <span className="original-price">
-                {formatPrice(product.price * 1.25)}
+          <div className="price-main">
+            <span className="current-price">
+              {formatPrice(product.price)}
+            </span>
+            {discountPercentage > 0 && (
+              <div className="price-savings">
+                <span className="original-price">
+                  {formatPrice(product.price * 1.25)}
+                </span>
+                <span className="you-save">
+                  You Save: ₹{Math.round(savingsAmount)}
+                </span>
+              </div>
+            )}
+          </div>
+          {product.price > 2000 && (
+            <div className="emi-info">
+              <span className="emi-text">
+                EMI from ₹{Math.round(product.price / 12)}/month
               </span>
-              <span className="discount">
-                {discountPercentage}% off
-              </span>
-            </>
+            </div>
           )}
         </div>
 
@@ -275,12 +400,33 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           </div>
         )}
 
-        {/* Social Proof */}
+        {/* Enhanced Social Proof & Trust Indicators */}
         <div className="product-social-proof">
           <CompactSocialProof 
             productId={product.id}
             className="card-social-proof"
           />
+          
+          {/* Trust indicators */}
+          <div className="trust-indicators">
+            {trustIndicators.map((indicator, index) => (
+              <div key={index} className="trust-indicator">
+                <span className="trust-icon">{indicator.icon}</span>
+                <span className="trust-text">{indicator.text}</span>
+              </div>
+            ))}
+          </div>
+          
+          {/* Recent activity for social proof */}
+          <motion.div 
+            className="recent-activity"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.5 }}
+          >
+            <span className="activity-icon">👥</span>
+            <span className="activity-text">{recentActivity}</span>
+          </motion.div>
         </div>
       </div>
     </motion.article>

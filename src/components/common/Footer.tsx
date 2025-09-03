@@ -1,6 +1,6 @@
 import React from 'react';
 import { FooterSection, PaymentMethod } from '../../types';
-import AddhishIcon from '../../assets/logo/addhishPictorialLogo.svg';
+import AddhishIcon from '../../assets/logo/addhishPictorialLogo-w.svg';
 import './Footer.css';
 
 interface FooterProps {

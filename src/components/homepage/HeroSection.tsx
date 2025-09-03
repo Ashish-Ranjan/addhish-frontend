@@ -9,6 +9,7 @@ interface HeroSectionProps {
   stats?: HeroStats;
   onStartShopping?: () => void;
   onExploreCategories?: () => void;
+  onStartSelling?: () => void;
   heroImage?: string;
   className?: string;
 }
@@ -24,6 +25,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   },
   onStartShopping,
   onExploreCategories,
+  onStartSelling,
   heroImage = "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=600&h=500&fit=crop&auto=format",
   className = ""
 }) => {
@@ -43,6 +45,12 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     if (categoriesSection) {
       categoriesSection.scrollIntoView({ behavior: 'smooth' });
     }
+  };
+
+  const handleStartSelling = () => {
+    onStartSelling?.();
+    // Default behavior: navigate to seller registration
+    window.location.href = '/seller/register';
   };
 
   return (
@@ -72,6 +80,20 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               aria-label="Explore product categories"
             >
               Explore Categories
+            </button>
+            <button 
+              className="btn-accent btn-lg"
+              onClick={handleStartSelling}
+              aria-label="Start selling on our platform"
+              style={{
+                background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
+                color: 'white',
+                border: 'none',
+                boxShadow: '0 4px 12px rgba(249, 115, 22, 0.25)',
+                marginTop: '0.5rem'
+              }}
+            >
+              🚀 Start Selling
             </button>
           </div>
           

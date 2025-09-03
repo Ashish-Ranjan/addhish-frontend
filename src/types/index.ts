@@ -40,7 +40,7 @@ export interface Category {
 export enum ProductStatus {
   DRAFT = 'DRAFT',
   PUBLISHED = 'PUBLISHED',
-  ARCHIVED = 'ARCHIVED'
+  UNPUBLISHED = 'UNPUBLISHED'
 }
 
 export interface User {
@@ -55,7 +55,7 @@ export interface User {
 }
 
 export enum UserRole {
-  CUSTOMER = 'CUSTOMER',
+  BUYER = 'BUYER',
   SELLER = 'SELLER',
   ADMIN = 'ADMIN'
 }

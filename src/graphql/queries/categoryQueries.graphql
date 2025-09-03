@@ -1,0 +1,39 @@
+# Import fragments
+#import "../fragments/categoryFragments.graphql"
+
+# Category Queries
+query GetCategories {
+  categories {
+    ...CategoryCard
+  }
+}
+
+query GetCategoryTree {
+  categoryTree {
+    ...CategoryTree
+  }
+}
+
+query GetCategory($id: String!) {
+  category(id: $id) {
+    ...CategoryCard
+  }
+}
+
+query GetCategoryBySlug($slug: String!) {
+  categoryBySlug(slug: $slug) {
+    ...CategoryCard
+  }
+}
+
+query GetCategoryPath($id: String!) {
+  categoryPath(id: $id) {
+    ...CategoryCard
+  }
+}
+
+query GetChildCategories($parent_id: String) {
+  childrenOf(parent_id: $parent_id) {
+    ...CategoryCard
+  }
+}

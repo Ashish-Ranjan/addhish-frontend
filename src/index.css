@@ -9,6 +9,10 @@
 @import './styles/loading-system.css';
 @import './styles/form-system.css';
 
+/* Enhanced Design System */
+@import './styles/responsive-patterns.css';
+@import './styles/accessibility.css';
+
 body {
   margin: 0;
   font-family: var(--font-family-primary);

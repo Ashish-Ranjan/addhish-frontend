@@ -1,0 +1,21 @@
+# Search Interaction Mutations
+mutation TrackSearchInteraction($input: SearchInteractionInput!) {
+  trackSearchInteraction(input: $input) {
+    success
+    message
+  }
+}
+
+mutation ClearSearchCache($pattern: String) {
+  clearSearchCache(pattern: $pattern) {
+    success
+    message
+  }
+}
+
+mutation WarmupSearchCache($queries: [String!]!) {
+  warmupSearchCache(queries: $queries) {
+    success
+    message
+  }
+}

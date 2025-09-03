@@ -1,0 +1,493 @@
+import { apolloClient } from './apollo';
+import {
+  LoginDocument,
+  RegisterUserDocument,
+  LogoutDocument,
+  RefreshTokenDocument,
+  LogoutAllDevicesDocument,
+  RevokeSessionDocument,
+  GetActiveSessionsDocument,
+  GetMeDocument,
+  UpdateMeDocument,
+  ChangePasswordDocument,
+  InitiatePasswordResetDocument,
+  CompletePasswordResetDocument,
+  SendVerificationEmailDocument,
+  VerifyEmailDocument,
+  type LoginMutation,
+  type LoginMutationVariables,
+  type RefreshTokenMutation,
+  type RefreshTokenMutationVariables,
+  type RegisterUserMutation,
+  type RegisterUserMutationVariables,
+  type LogoutMutation,
+  type GetMeQuery,
+  type UpdateMeMutation,
+  type UpdateMeMutationVariables,
+  type ChangePasswordMutation,
+  type ChangePasswordMutationVariables,
+  type InitiatePasswordResetMutation,
+  type InitiatePasswordResetMutationVariables,
+  type CompletePasswordResetMutation,
+  type CompletePasswordResetMutationVariables,
+  type SendVerificationEmailMutation,
+  type SendVerificationEmailMutationVariables,
+  type VerifyEmailMutation,
+  type VerifyEmailMutationVariables,
+  UserRole,
+  type LoginInput,
+  type UserInput,
+  type UpdateUserInput,
+  type InitiatePasswordResetInput,
+  type CompletePasswordResetInput,
+  type RefreshTokenInput,
+} from '../generated/graphql';
+
+interface TokenData {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+  sessionId?: string;
+}
+
+interface UserData {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  isActive: boolean;
+}
+
+interface AuthState {
+  isAuthenticated: boolean;
+  user: UserData | null;
+  token: string | null;
+  refreshToken: string | null;
+  sessionId: string | null;
+  expiresAt: number | null;
+}
+
+export class EnhancedAuthService {
+  private static readonly ACCESS_TOKEN_KEY = 'access_token';
+  private static readonly REFRESH_TOKEN_KEY = 'refresh_token';
+  private static readonly USER_KEY = 'user';
+  private static readonly SESSION_ID_KEY = 'session_id';
+  private static readonly EXPIRES_AT_KEY = 'expires_at';
+  
+  private static refreshTokenPromise: Promise<boolean> | null = null;
+  private static refreshTimer: NodeJS.Timeout | null = null;
+
+  /**
+   * Enhanced login with automatic token management
+   */
+  static async login(credentials: LoginInput): Promise<{
+    success: boolean;
+    data?: { user: UserData; sessionId: string };
+    error?: string;
+    retryAfterSeconds?: number;
+  }> {
+    try {
+      const result = await apolloClient.mutate<LoginMutation, LoginMutationVariables>({
+        mutation: LoginDocument,
+        variables: { data: credentials },
+        errorPolicy: 'all'
+      });
+
+      const loginData = result.data?.login;
+      
+      if (!loginData?.success) {
+        return {
+          success: false,
+          error: loginData?.error || 'Login failed',
+          retryAfterSeconds: loginData?.retryAfterSeconds
+        };
+      }
+
+      if (!loginData.accessToken || !loginData.refreshToken || !loginData.user) {
+        return {
+          success: false,
+          error: 'Invalid login response'
+        };
+      }
+
+      // Store tokens and user data
+      const tokenData: TokenData = {
+        accessToken: loginData.accessToken,
+        refreshToken: loginData.refreshToken,
+        expiresIn: loginData.expiresIn || 3600,
+        sessionId: loginData.sessionId || undefined
+      };
+
+      this.setTokens(tokenData);
+      this.setUser(loginData.user);
+      
+      // Start automatic token refresh
+      this.scheduleTokenRefresh(tokenData.expiresIn);
+
+      return {
+        success: true,
+        data: {
+          user: loginData.user,
+          sessionId: loginData.sessionId || ''
+        }
+      };
+    } catch (error) {
+      console.error('Login error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Login failed'
+      };
+    }
+  }
+
+  /**
+   * Register new user
+   */
+  static async register(userData: UserInput): Promise<{
+    success: boolean;
+    data?: any;
+    error?: string;
+  }> {
+    try {
+      const result = await apolloClient.mutate<RegisterUserMutation, RegisterUserMutationVariables>({
+        mutation: RegisterUserDocument,
+        variables: { data: userData },
+      });
+
+      return {
+        success: true,
+        data: result.data?.registerUser,
+      };
+    } catch (error) {
+      console.error('Registration error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Registration failed',
+      };
+    }
+  }
+
+  /**
+   * Logout user with proper cleanup
+   */
+  static async logout(): Promise<{ success: boolean }> {
+    try {
+      // Clear refresh timer
+      if (this.refreshTimer) {
+        clearTimeout(this.refreshTimer);
+        this.refreshTimer = null;
+      }
+
+      // Call logout mutation
+      await apolloClient.mutate<LogoutMutation>({
+        mutation: LogoutDocument,
+        errorPolicy: 'all'
+      });
+
+      // Clear local storage and cache
+      this.clearAuth();
+      await apolloClient.clearStore();
+
+      return { success: true };
+    } catch (error) {
+      console.error('Logout error:', error);
+      
+      // Even if server logout fails, clear local auth
+      this.clearAuth();
+      await apolloClient.clearStore();
+      
+      return { success: true };
+    }
+  }
+
+  /**
+   * Refresh access token using refresh token
+   */
+  static async refreshAccessToken(): Promise<boolean> {
+    // Prevent multiple concurrent refresh attempts
+    if (this.refreshTokenPromise) {
+      return this.refreshTokenPromise;
+    }
+
+    this.refreshTokenPromise = this._performTokenRefresh();
+    const result = await this.refreshTokenPromise;
+    this.refreshTokenPromise = null;
+    
+    return result;
+  }
+
+  private static async _performTokenRefresh(): Promise<boolean> {
+    const refreshToken = this.getRefreshToken();
+    
+    if (!refreshToken) {
+      console.warn('No refresh token available');
+      return false;
+    }
+
+    try {
+      const result = await apolloClient.mutate<RefreshTokenMutation, RefreshTokenMutationVariables>({
+        mutation: RefreshTokenDocument,
+        variables: { 
+          data: { refreshToken } 
+        },
+        errorPolicy: 'all'
+      });
+
+      const refreshData = result.data?.refreshToken;
+      
+      if (!refreshData?.success || !refreshData.accessToken) {
+        console.warn('Token refresh failed:', refreshData?.error);
+        this.clearAuth();
+        return false;
+      }
+
+      // Update stored tokens
+      const tokenData: TokenData = {
+        accessToken: refreshData.accessToken,
+        refreshToken: refreshData.refreshToken || refreshToken, // Use new refresh token if provided
+        expiresIn: refreshData.expiresIn || 3600
+      };
+
+      this.setTokens(tokenData);
+      
+      // Schedule next refresh
+      this.scheduleTokenRefresh(tokenData.expiresIn);
+      
+      return true;
+    } catch (error) {
+      console.error('Token refresh error:', error);
+      this.clearAuth();
+      return false;
+    }
+  }
+
+  /**
+   * Schedule automatic token refresh
+   */
+  private static scheduleTokenRefresh(expiresIn: number) {
+    if (this.refreshTimer) {
+      clearTimeout(this.refreshTimer);
+    }
+
+    // Refresh token 5 minutes before expiration
+    const refreshTime = Math.max(0, (expiresIn - 300) * 1000);
+    
+    this.refreshTimer = setTimeout(async () => {
+      await this.refreshAccessToken();
+    }, refreshTime);
+  }
+
+  /**
+   * Logout from all devices
+   */
+  static async logoutAllDevices(): Promise<{ success: boolean }> {
+    try {
+      await apolloClient.mutate({
+        mutation: LogoutAllDevicesDocument,
+      });
+
+      this.clearAuth();
+      await apolloClient.clearStore();
+
+      return { success: true };
+    } catch (error) {
+      console.error('Logout all devices error:', error);
+      return { success: false };
+    }
+  }
+
+  /**
+   * Get current user
+   */
+  static async getCurrentUser(): Promise<{
+    success: boolean;
+    data?: any;
+    error?: string;
+  }> {
+    try {
+      const result = await apolloClient.query<GetMeQuery>({
+        query: GetMeDocument,
+        fetchPolicy: 'network-only'
+      });
+
+      return {
+        success: true,
+        data: result.data.me,
+      };
+    } catch (error) {
+      console.error('Get current user error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to get user',
+      };
+    }
+  }
+
+  /**
+   * Get user's active sessions
+   */
+  static async getActiveSessions(): Promise<any[]> {
+    try {
+      const result = await apolloClient.query({
+        query: GetActiveSessionsDocument,
+        fetchPolicy: 'network-only'
+      });
+
+      return result.data?.getActiveSessions || [];
+    } catch (error) {
+      console.error('Get active sessions error:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Revoke a specific session
+   */
+  static async revokeSession(sessionId: string): Promise<{ success: boolean }> {
+    try {
+      await apolloClient.mutate({
+        mutation: RevokeSessionDocument,
+        variables: { sessionId },
+      });
+
+      return { success: true };
+    } catch (error) {
+      console.error('Revoke session error:', error);
+      return { success: false };
+    }
+  }
+
+  // Token and user management utilities
+  static setTokens(tokenData: TokenData): void {
+    localStorage.setItem(this.ACCESS_TOKEN_KEY, tokenData.accessToken);
+    localStorage.setItem(this.REFRESH_TOKEN_KEY, tokenData.refreshToken);
+    
+    if (tokenData.sessionId) {
+      localStorage.setItem(this.SESSION_ID_KEY, tokenData.sessionId);
+    }
+
+    // Calculate and store expiration time
+    const expiresAt = Date.now() + (tokenData.expiresIn * 1000);
+    localStorage.setItem(this.EXPIRES_AT_KEY, expiresAt.toString());
+  }
+
+  static getAccessToken(): string | null {
+    return localStorage.getItem(this.ACCESS_TOKEN_KEY);
+  }
+
+  static getRefreshToken(): string | null {
+    return localStorage.getItem(this.REFRESH_TOKEN_KEY);
+  }
+
+  static getSessionId(): string | null {
+    return localStorage.getItem(this.SESSION_ID_KEY);
+  }
+
+  static setUser(userData: any): void {
+    localStorage.setItem(this.USER_KEY, JSON.stringify(userData));
+  }
+
+  static getUser(): UserData | null {
+    const userStr = localStorage.getItem(this.USER_KEY);
+    return userStr ? JSON.parse(userStr) : null;
+  }
+
+  static isAuthenticated(): boolean {
+    const token = this.getAccessToken();
+    const expiresAt = localStorage.getItem(this.EXPIRES_AT_KEY);
+    
+    if (!token || !expiresAt) {
+      return false;
+    }
+
+    // Check if token is expired
+    return Date.now() < parseInt(expiresAt);
+  }
+
+  static isTokenExpired(): boolean {
+    const expiresAt = localStorage.getItem(this.EXPIRES_AT_KEY);
+    return !expiresAt || Date.now() >= parseInt(expiresAt);
+  }
+
+  static getAuthState(): AuthState {
+    return {
+      isAuthenticated: this.isAuthenticated(),
+      user: this.getUser(),
+      token: this.getAccessToken(),
+      refreshToken: this.getRefreshToken(),
+      sessionId: this.getSessionId(),
+      expiresAt: localStorage.getItem(this.EXPIRES_AT_KEY) ? parseInt(localStorage.getItem(this.EXPIRES_AT_KEY)!) : null
+    };
+  }
+
+  static clearAuth(): void {
+    localStorage.removeItem(this.ACCESS_TOKEN_KEY);
+    localStorage.removeItem(this.REFRESH_TOKEN_KEY);
+    localStorage.removeItem(this.USER_KEY);
+    localStorage.removeItem(this.SESSION_ID_KEY);
+    localStorage.removeItem(this.EXPIRES_AT_KEY);
+    
+    if (this.refreshTimer) {
+      clearTimeout(this.refreshTimer);
+      this.refreshTimer = null;
+    }
+  }
+
+  // Additional auth methods (password reset, etc.)
+  static async changePassword(currentPassword: string, newPassword: string): Promise<{
+    success: boolean;
+    error?: string;
+  }> {
+    try {
+      await apolloClient.mutate<ChangePasswordMutation, ChangePasswordMutationVariables>({
+        mutation: ChangePasswordDocument,
+        variables: { currentPassword, newPassword },
+      });
+
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Password change failed',
+      };
+    }
+  }
+
+  static async initiatePasswordReset(data: InitiatePasswordResetInput): Promise<{
+    success: boolean;
+    error?: string;
+  }> {
+    try {
+      await apolloClient.mutate<InitiatePasswordResetMutation, InitiatePasswordResetMutationVariables>({
+        mutation: InitiatePasswordResetDocument,
+        variables: { data },
+      });
+
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Password reset initiation failed',
+      };
+    }
+  }
+
+  static async completePasswordReset(data: CompletePasswordResetInput): Promise<{
+    success: boolean;
+    error?: string;
+  }> {
+    try {
+      await apolloClient.mutate<CompletePasswordResetMutation, CompletePasswordResetMutationVariables>({
+        mutation: CompletePasswordResetDocument,
+        variables: { data },
+      });
+
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Password reset completion failed',
+      };
+    }
+  }
+}

@@ -1,0 +1,37 @@
+# Category Fragments
+fragment CategoryCard on Category {
+  id
+  name
+  slug
+  description
+  is_active
+  parent_id
+  sort_order
+  productCount
+  localizedName(lang: "en")
+  created_at
+  updated_at
+}
+
+fragment CategoryTree on Category {
+  id
+  name
+  slug
+  description
+  is_active
+  parent_id
+  sort_order
+  productCount
+  localizedName(lang: "en")
+  children {
+    id
+    name
+    slug
+    description
+    is_active
+    parent_id
+    sort_order
+    productCount
+    localizedName(lang: "en")
+  }
+}

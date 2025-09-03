@@ -1,0 +1,346 @@
+import { EnhancedAuthService } from '../enhancedAuthService';
+import { apolloClient } from '../apollo';
+import { LoginDocument, RefreshTokenDocument } from '../../generated/graphql';
+
+// Mock Apollo Client
+jest.mock('../apollo', () => ({
+  apolloClient: {
+    mutate: jest.fn(),
+    query: jest.fn(),
+    clearStore: jest.fn(),
+  },
+}));
+
+// Mock localStorage
+const localStorageMock = {
+  getItem: jest.fn(),
+  setItem: jest.fn(),
+  removeItem: jest.fn(),
+  clear: jest.fn(),
+};
+Object.defineProperty(window, 'localStorage', {
+  value: localStorageMock,
+});
+
+// Mock timers
+jest.useFakeTimers();
+
+describe('EnhancedAuthService', () => {
+  const mockApolloClient = apolloClient as jest.Mocked<typeof apolloClient>;
+  
+  beforeEach(() => {
+    jest.clearAllMocks();
+    localStorageMock.getItem.mockClear();
+    localStorageMock.setItem.mockClear();
+    localStorageMock.removeItem.mockClear();
+    jest.clearAllTimers();
+  });
+
+  afterEach(() => {
+    EnhancedAuthService.clearAuth();
+  });
+
+  describe('login', () => {
+    it('should successfully login and store tokens', async () => {
+      const mockLoginResponse = {
+        data: {
+          login: {
+            success: true,
+            user: {
+              id: '1',
+              name: 'Test User',
+              email: 'test@example.com',
+              role: 'BUYER',
+              isActive: true,
+            },
+            accessToken: 'mock_access_token',
+            refreshToken: 'mock_refresh_token',
+            sessionId: 'mock_session_id',
+            expiresIn: 3600,
+          },
+        },
+      };
+
+      mockApolloClient.mutate.mockResolvedValueOnce(mockLoginResponse);
+
+      const result = await EnhancedAuthService.login({
+        email: 'test@example.com',
+        password: 'password123',
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.data?.user.name).toBe('Test User');
+      expect(result.data?.sessionId).toBe('mock_session_id');
+      
+      expect(localStorageMock.setItem).toHaveBeenCalledWith('access_token', 'mock_access_token');
+      expect(localStorageMock.setItem).toHaveBeenCalledWith('refresh_token', 'mock_refresh_token');
+      expect(localStorageMock.setItem).toHaveBeenCalledWith('session_id', 'mock_session_id');
+    });
+
+    it('should handle login failure', async () => {
+      const mockErrorResponse = {
+        data: {
+          login: {
+            success: false,
+            error: 'Invalid credentials',
+          },
+        },
+      };
+
+      mockApolloClient.mutate.mockResolvedValueOnce(mockErrorResponse);
+
+      const result = await EnhancedAuthService.login({
+        email: 'test@example.com',
+        password: 'wrongpassword',
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('Invalid credentials');
+    });
+
+    it('should handle rate limiting', async () => {
+      const mockRateLimitResponse = {
+        data: {
+          login: {
+            success: false,
+            error: 'Too many attempts',
+            retryAfterSeconds: 300,
+          },
+        },
+      };
+
+      mockApolloClient.mutate.mockResolvedValueOnce(mockRateLimitResponse);
+
+      const result = await EnhancedAuthService.login({
+        email: 'test@example.com',
+        password: 'password123',
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('Too many attempts');
+      expect(result.retryAfterSeconds).toBe(300);
+    });
+  });
+
+  describe('token refresh', () => {
+    beforeEach(() => {
+      localStorageMock.getItem.mockImplementation((key) => {
+        switch (key) {
+          case 'refresh_token': return 'mock_refresh_token';
+          case 'expires_at': return (Date.now() - 1000).toString(); // Expired
+          default: return null;
+        }
+      });
+    });
+
+    it('should successfully refresh access token', async () => {
+      const mockRefreshResponse = {
+        data: {
+          refreshToken: {
+            success: true,
+            accessToken: 'new_access_token',
+            refreshToken: 'new_refresh_token',
+            expiresIn: 3600,
+          },
+        },
+      };
+
+      mockApolloClient.mutate.mockResolvedValueOnce(mockRefreshResponse);
+
+      const result = await EnhancedAuthService.refreshAccessToken();
+
+      expect(result).toBe(true);
+      expect(localStorageMock.setItem).toHaveBeenCalledWith('access_token', 'new_access_token');
+    });
+
+    it('should handle refresh token failure', async () => {
+      const mockErrorResponse = {
+        data: {
+          refreshToken: {
+            success: false,
+            error: 'Invalid refresh token',
+          },
+        },
+      };
+
+      mockApolloClient.mutate.mockResolvedValueOnce(mockErrorResponse);
+
+      const result = await EnhancedAuthService.refreshAccessToken();
+
+      expect(result).toBe(false);
+      expect(localStorageMock.removeItem).toHaveBeenCalledTimes(5); // clearAuth called
+    });
+
+    it('should not make concurrent refresh requests', async () => {
+      const mockRefreshResponse = {
+        data: {
+          refreshToken: {
+            success: true,
+            accessToken: 'new_access_token',
+            expiresIn: 3600,
+          },
+        },
+      };
+
+      mockApolloClient.mutate.mockImplementation(() => 
+        new Promise(resolve => setTimeout(() => resolve(mockRefreshResponse), 100))
+      );
+
+      // Start two concurrent refresh attempts
+      const promise1 = EnhancedAuthService.refreshAccessToken();
+      const promise2 = EnhancedAuthService.refreshAccessToken();
+
+      jest.advanceTimersByTime(100);
+
+      await Promise.all([promise1, promise2]);
+
+      // Should only make one API call
+      expect(mockApolloClient.mutate).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('authentication state', () => {
+    it('should correctly identify authenticated state', () => {
+      localStorageMock.getItem.mockImplementation((key) => {
+        switch (key) {
+          case 'access_token': return 'mock_token';
+          case 'expires_at': return (Date.now() + 3600000).toString(); // Valid token
+          default: return null;
+        }
+      });
+
+      expect(EnhancedAuthService.isAuthenticated()).toBe(true);
+    });
+
+    it('should correctly identify expired token', () => {
+      localStorageMock.getItem.mockImplementation((key) => {
+        switch (key) {
+          case 'access_token': return 'mock_token';
+          case 'expires_at': return (Date.now() - 1000).toString(); // Expired
+          default: return null;
+        }
+      });
+
+      expect(EnhancedAuthService.isAuthenticated()).toBe(false);
+      expect(EnhancedAuthService.isTokenExpired()).toBe(true);
+    });
+
+    it('should return correct auth state', () => {
+      const mockUser = {
+        id: '1',
+        name: 'Test User',
+        email: 'test@example.com',
+        role: 'BUYER' as const,
+        isActive: true,
+      };
+
+      localStorageMock.getItem.mockImplementation((key) => {
+        switch (key) {
+          case 'access_token': return 'mock_access_token';
+          case 'refresh_token': return 'mock_refresh_token';
+          case 'user': return JSON.stringify(mockUser);
+          case 'session_id': return 'mock_session_id';
+          case 'expires_at': return (Date.now() + 3600000).toString();
+          default: return null;
+        }
+      });
+
+      const authState = EnhancedAuthService.getAuthState();
+
+      expect(authState.isAuthenticated).toBe(true);
+      expect(authState.user).toEqual(mockUser);
+      expect(authState.token).toBe('mock_access_token');
+      expect(authState.refreshToken).toBe('mock_refresh_token');
+      expect(authState.sessionId).toBe('mock_session_id');
+    });
+  });
+
+  describe('logout', () => {
+    it('should successfully logout and clear data', async () => {
+      mockApolloClient.mutate.mockResolvedValueOnce({ data: { logout: true } });
+
+      const result = await EnhancedAuthService.logout();
+
+      expect(result.success).toBe(true);
+      expect(mockApolloClient.mutate).toHaveBeenCalledWith({
+        mutation: LogoutDocument,
+        errorPolicy: 'all',
+      });
+      expect(mockApolloClient.clearStore).toHaveBeenCalled();
+      expect(localStorageMock.removeItem).toHaveBeenCalledTimes(5);
+    });
+
+    it('should clear local data even if server logout fails', async () => {
+      mockApolloClient.mutate.mockRejectedValueOnce(new Error('Network error'));
+
+      const result = await EnhancedAuthService.logout();
+
+      expect(result.success).toBe(true);
+      expect(mockApolloClient.clearStore).toHaveBeenCalled();
+      expect(localStorageMock.removeItem).toHaveBeenCalledTimes(5);
+    });
+  });
+
+  describe('session management', () => {
+    it('should logout from all devices', async () => {
+      mockApolloClient.mutate.mockResolvedValueOnce({ data: { logoutAllDevices: true } });
+
+      const result = await EnhancedAuthService.logoutAllDevices();
+
+      expect(result.success).toBe(true);
+      expect(localStorageMock.removeItem).toHaveBeenCalledTimes(5);
+    });
+
+    it('should get active sessions', async () => {
+      const mockSessions = [
+        { sessionId: '1', deviceId: 'device1', createdAt: new Date() },
+        { sessionId: '2', deviceId: 'device2', createdAt: new Date() },
+      ];
+
+      mockApolloClient.query.mockResolvedValueOnce({
+        data: { getActiveSessions: mockSessions },
+      });
+
+      const sessions = await EnhancedAuthService.getActiveSessions();
+
+      expect(sessions).toEqual(mockSessions);
+    });
+
+    it('should revoke a specific session', async () => {
+      mockApolloClient.mutate.mockResolvedValueOnce({ data: { revokeSession: true } });
+
+      const result = await EnhancedAuthService.revokeSession('session123');
+
+      expect(result.success).toBe(true);
+    });
+  });
+
+  describe('password operations', () => {
+    it('should change password successfully', async () => {
+      mockApolloClient.mutate.mockResolvedValueOnce({ data: { changePassword: true } });
+
+      const result = await EnhancedAuthService.changePassword('oldpass', 'newpass');
+
+      expect(result.success).toBe(true);
+    });
+
+    it('should initiate password reset', async () => {
+      mockApolloClient.mutate.mockResolvedValueOnce({ data: { initiatePasswordReset: true } });
+
+      const result = await EnhancedAuthService.initiatePasswordReset({ email: 'test@example.com' });
+
+      expect(result.success).toBe(true);
+    });
+
+    it('should complete password reset', async () => {
+      mockApolloClient.mutate.mockResolvedValueOnce({ data: { completePasswordReset: true } });
+
+      const result = await EnhancedAuthService.completePasswordReset({
+        token: 'reset_token',
+        newPassword: 'newpass',
+      });
+
+      expect(result.success).toBe(true);
+    });
+  });
+});

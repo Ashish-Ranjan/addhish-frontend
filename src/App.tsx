@@ -1,59 +1,20 @@
 import React, { useEffect } from 'react';
 import { HelmetProvider } from '@dr.pogodin/react-helmet';
-import { ApolloClient, InMemoryCache, createHttpLink } from '@apollo/client';
 import { ApolloProvider } from '@apollo/client/react';
-import { setContext } from '@apollo/client/link/context';
 import { Provider } from 'react-redux';
-import { Homepage } from './components/homepage/Homepage';
-import ErrorBoundary from './components/common/ErrorBoundary';
+
+// Components
+import MinimalRouterForTesting from './components/routing/MinimalRouterForTesting';
+
+// Services & Store
+import { apolloClient } from './services/apollo';
 import { store, useAppDispatch } from './store';
 import { initializeAuth } from './store/slices/userSlice';
 import { initializeAnalytics } from './store/slices/analyticsSlice';
+
+// Styles
 import './styles/design-tokens.css';
 import './App.css';
-
-// Apollo Client configuration
-const httpLink = createHttpLink({
-  uri: process.env.REACT_APP_GRAPHQL_URI || 'http://localhost:4000/graphql',
-});
-
-const authLink = setContext((_, { headers }) => {
-  // Get the authentication token from local storage if it exists
-  const token = localStorage.getItem('token');
-  
-  // Return the headers to the context so httpLink can read them
-  return {
-    headers: {
-      ...headers,
-      authorization: token ? `Bearer ${token}` : "",
-    }
-  }
-});
-
-const client = new ApolloClient({
-  link: authLink.concat(httpLink),
-  cache: new InMemoryCache({
-    typePolicies: {
-      Product: {
-        keyFields: ['id'],
-      },
-      Category: {
-        keyFields: ['id'],
-      },
-      User: {
-        keyFields: ['id'],
-      }
-    }
-  }),
-  defaultOptions: {
-    watchQuery: {
-      errorPolicy: 'all'
-    },
-    query: {
-      errorPolicy: 'all'
-    }
-  }
-});
 
 // App Content Component (needs to be inside Redux Provider)
 const AppContent: React.FC = () => {
@@ -66,34 +27,38 @@ const AppContent: React.FC = () => {
     // Initialize analytics
     dispatch(initializeAnalytics());
     
-    // Set up error boundary for Redux
-    window.addEventListener('error', (event) => {
+    // Set up global error handlers
+    const handleError = (event: ErrorEvent) => {
       console.error('Global error:', event.error);
-    });
+      // You can dispatch to error tracking service here
+    };
 
-    window.addEventListener('unhandledrejection', (event) => {
+    const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
       console.error('Unhandled promise rejection:', event.reason);
-    });
+      // You can dispatch to error tracking service here
+    };
+
+    window.addEventListener('error', handleError);
+    window.addEventListener('unhandledrejection', handleUnhandledRejection);
+
+    return () => {
+      window.removeEventListener('error', handleError);
+      window.removeEventListener('unhandledrejection', handleUnhandledRejection);
+    };
   }, [dispatch]);
 
-  return (
-    <div className="App">
-      <Homepage />
-    </div>
-  );
+  return <MinimalRouterForTesting />;
 };
 
 function App() {
   return (
-    <ErrorBoundary>
-      <Provider store={store}>
-        <ApolloProvider client={client}>
-          <HelmetProvider>
-            <AppContent />
-          </HelmetProvider>
-        </ApolloProvider>
-      </Provider>
-    </ErrorBoundary>
+    <Provider store={store}>
+      <ApolloProvider client={apolloClient}>
+        <HelmetProvider>
+          <AppContent />
+        </HelmetProvider>
+      </ApolloProvider>
+    </Provider>
   );
 }
 

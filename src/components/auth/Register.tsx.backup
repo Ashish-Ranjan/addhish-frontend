@@ -1,0 +1,685 @@
+import React, { useState, useCallback, useEffect } from 'react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Helmet } from '@dr.pogodin/react-helmet';
+import { motion, AnimatePresence } from 'framer-motion';
+import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline';
+import { AuthService } from '../../services/authService';
+import { UserRole, type UserInput } from '../../generated/graphql';
+
+export interface RegisterProps {
+  onSuccess?: () => void;
+}
+
+interface FormData {
+  firstName: string;
+  lastName: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+  role: UserRole;
+  agreeToTerms: boolean;
+  marketingConsent: boolean;
+}
+
+interface FormErrors {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  password?: string;
+  confirmPassword?: string;
+  agreeToTerms?: string;
+  general?: string;
+}
+
+const Register: React.FC<RegisterProps> = ({ onSuccess }) => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  
+  // Get redirect path from location state or default to home
+  const from = location.state?.from?.pathname || '/';
+  
+  // Form state
+  const [formData, setFormData] = useState<FormData>({
+    firstName: '',
+    lastName: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+    role: UserRole.BUYER,
+    agreeToTerms: false,
+    marketingConsent: false,
+  });
+  
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [isLoading, setIsLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [passwordStrength, setPasswordStrength] = useState(0);
+  
+  // Check if user is already authenticated
+  useEffect(() => {
+    if (AuthService.isAuthenticated()) {
+      navigate(from, { replace: true });
+    }
+  }, [navigate, from]);
+
+  // Password strength calculator
+  const calculatePasswordStrength = useCallback((password: string): number => {
+    let strength = 0;
+    if (password.length >= 8) strength += 25;
+    if (/[a-z]/.test(password)) strength += 25;
+    if (/[A-Z]/.test(password)) strength += 25;
+    if (/[0-9]/.test(password)) strength += 25;
+    if (/[^A-Za-z0-9]/.test(password)) strength += 25;
+    return Math.min(strength, 100);
+  }, []);
+
+  // Handle input changes
+  const handleInputChange = useCallback((field: keyof FormData) => (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
+  ) => {
+    const value = field === 'agreeToTerms' || field === 'marketingConsent' 
+      ? (e.target as HTMLInputElement).checked 
+      : e.target.value;
+    
+    setFormData(prev => ({
+      ...prev,
+      [field]: value,
+    }));
+    
+    // Update password strength
+    if (field === 'password') {
+      setPasswordStrength(calculatePasswordStrength(value as string));
+    }
+    
+    // Clear field error on change
+    if (errors[field as keyof FormErrors]) {
+      setErrors(prev => ({
+        ...prev,
+        [field]: undefined,
+      }));
+    }
+  }, [errors, calculatePasswordStrength]);
+
+  // Form validation
+  const validateForm = useCallback((): FormErrors => {
+    const newErrors: FormErrors = {};
+    
+    // First name validation
+    if (!formData.firstName.trim()) {
+      newErrors.firstName = 'First name is required';
+    } else if (formData.firstName.trim().length < 2) {
+      newErrors.firstName = 'First name must be at least 2 characters';
+    }
+    
+    // Last name validation
+    if (!formData.lastName.trim()) {
+      newErrors.lastName = 'Last name is required';
+    } else if (formData.lastName.trim().length < 2) {
+      newErrors.lastName = 'Last name must be at least 2 characters';
+    }
+    
+    // Email validation
+    if (!formData.email.trim()) {
+      newErrors.email = 'Email is required';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      newErrors.email = 'Please enter a valid email address';
+    }
+    
+    // Password validation
+    if (!formData.password) {
+      newErrors.password = 'Password is required';
+    } else if (formData.password.length < 8) {
+      newErrors.password = 'Password must be at least 8 characters';
+    } else if (passwordStrength < 50) {
+      newErrors.password = 'Password is too weak. Use a mix of letters, numbers, and symbols.';
+    }
+    
+    // Confirm password validation
+    if (!formData.confirmPassword) {
+      newErrors.confirmPassword = 'Please confirm your password';
+    } else if (formData.password !== formData.confirmPassword) {
+      newErrors.confirmPassword = 'Passwords do not match';
+    }
+    
+    // Terms agreement validation
+    if (!formData.agreeToTerms) {
+      newErrors.agreeToTerms = 'You must agree to the Terms of Service';
+    }
+    
+    return newErrors;
+  }, [formData, passwordStrength]);
+
+  // Handle form submission
+  const handleSubmit = useCallback(async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    // Validate form
+    const newErrors = validateForm();
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      return;
+    }
+    
+    setIsLoading(true);
+    setErrors({});
+    
+    try {
+      const userData: UserInput = {
+        name: `${formData.firstName.trim()} ${formData.lastName.trim()}`,
+        email: formData.email.trim().toLowerCase(),
+        password: formData.password,
+        role: formData.role,
+      };
+      
+      const result = await AuthService.register(userData);
+      
+      if (result.success && result.data) {
+        // Success callback
+        onSuccess?.();
+        
+        // Navigate to login with success message
+        navigate('/login', { 
+          replace: true,
+          state: { 
+            message: 'Account created successfully! Please check your email to verify your account.',
+            type: 'success'
+          }
+        });
+      } else {
+        setErrors({ general: result.error || 'Registration failed. Please try again.' });
+      }
+    } catch (error) {
+      setErrors({ 
+        general: error instanceof Error 
+          ? error.message 
+          : 'An unexpected error occurred. Please try again.' 
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [formData, validateForm, onSuccess, navigate]);
+
+  // Handle social login (placeholder for future implementation)
+  const handleSocialLogin = useCallback((provider: 'google' | 'facebook' | 'apple') => {
+    console.log(`Social registration with ${provider} - Coming soon!`);
+  }, []);
+
+  // Toggle password visibility
+  const togglePasswordVisibility = useCallback(() => {
+    setShowPassword(prev => !prev);
+  }, []);
+
+  const toggleConfirmPasswordVisibility = useCallback(() => {
+    setShowConfirmPassword(prev => !prev);
+  }, []);
+
+  // Password strength color
+  const getPasswordStrengthColor = useCallback(() => {
+    if (passwordStrength >= 75) return 'bg-green-500';
+    if (passwordStrength >= 50) return 'bg-yellow-500';
+    if (passwordStrength >= 25) return 'bg-orange-500';
+    return 'bg-red-500';
+  }, [passwordStrength]);
+
+  const getPasswordStrengthText = useCallback(() => {
+    if (passwordStrength >= 75) return 'Strong';
+    if (passwordStrength >= 50) return 'Good';
+    if (passwordStrength >= 25) return 'Fair';
+    return 'Weak';
+  }, [passwordStrength]);
+
+  return (
+    <>
+      <Helmet>
+        <title>Create Account - Addhish</title>
+        <meta name="description" content="Create a new Addhish account to start your personalized shopping journey with exclusive deals and fast delivery." />
+        <meta name="robots" content="noindex, nofollow" />
+      </Helmet>
+      
+      <div className="w-full max-w-md mx-auto">
+        {/* Header */}
+        <div className="text-center mb-8">
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5 }}
+          >
+            <h1 className="text-3xl font-bold text-neutral-900 mb-2">
+              Create Your Account
+            </h1>
+            <p className="text-neutral-600">
+              Join millions of happy shoppers today
+            </p>
+          </motion.div>
+        </div>
+
+        {/* Social Registration Buttons */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.1 }}
+          className="space-y-3 mb-6"
+        >
+          <button
+            type="button"
+            onClick={() => handleSocialLogin('google')}
+            className="w-full flex items-center justify-center px-4 py-3 border border-neutral-300 rounded-lg hover:border-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-colors"
+          >
+            <svg className="w-5 h-5 mr-3" viewBox="0 0 24 24">
+              <path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+              <path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+              <path fill="#fbbc05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+              <path fill="#ea4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+            </svg>
+            <span className="text-neutral-700 font-medium">Sign up with Google</span>
+          </button>
+          
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={() => handleSocialLogin('facebook')}
+              className="flex-1 flex items-center justify-center px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
+            >
+              <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+              </svg>
+              <span className="font-medium">Facebook</span>
+            </button>
+            
+            <button
+              type="button"
+              onClick={() => handleSocialLogin('apple')}
+              className="flex-1 flex items-center justify-center px-4 py-3 bg-black text-white rounded-lg hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-500 transition-colors"
+            >
+              <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
+              </svg>
+              <span className="font-medium">Apple</span>
+            </button>
+          </div>
+        </motion.div>
+
+        {/* Divider */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.5, delay: 0.2 }}
+          className="relative mb-6"
+        >
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-neutral-200" />
+          </div>
+          <div className="relative flex justify-center text-sm">
+            <span className="px-4 bg-white text-neutral-500">Or create account with email</span>
+          </div>
+        </motion.div>
+
+        {/* Registration Form */}
+        <motion.form
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.3 }}
+          onSubmit={handleSubmit}
+          noValidate
+        >
+          {/* General Error */}
+          <AnimatePresence>
+            {errors.general && (
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg"
+              >
+                <div className="flex">
+                  <svg className="w-5 h-5 text-red-400 mr-2 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                  </svg>
+                  <div>
+                    <h3 className="text-sm font-medium text-red-800">
+                      Registration failed
+                    </h3>
+                    <p className="text-sm text-red-700 mt-1">
+                      {errors.general}
+                    </p>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Name Fields */}
+          <div className="grid grid-cols-2 gap-4 mb-4">
+            <div>
+              <label htmlFor="firstName" className="block text-sm font-medium text-neutral-700 mb-2">
+                First Name
+              </label>
+              <input
+                id="firstName"
+                name="firstName"
+                type="text"
+                autoComplete="given-name"
+                required
+                value={formData.firstName}
+                onChange={handleInputChange('firstName')}
+                className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-colors ${
+                  errors.firstName 
+                    ? 'border-red-300 bg-red-50' 
+                    : 'border-neutral-300 hover:border-neutral-400'
+                }`}
+                placeholder="John"
+                disabled={isLoading}
+              />
+              {errors.firstName && (
+                <motion.p
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="mt-1 text-sm text-red-600"
+                >
+                  {errors.firstName}
+                </motion.p>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="lastName" className="block text-sm font-medium text-neutral-700 mb-2">
+                Last Name
+              </label>
+              <input
+                id="lastName"
+                name="lastName"
+                type="text"
+                autoComplete="family-name"
+                required
+                value={formData.lastName}
+                onChange={handleInputChange('lastName')}
+                className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-colors ${
+                  errors.lastName 
+                    ? 'border-red-300 bg-red-50' 
+                    : 'border-neutral-300 hover:border-neutral-400'
+                }`}
+                placeholder="Doe"
+                disabled={isLoading}
+              />
+              {errors.lastName && (
+                <motion.p
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="mt-1 text-sm text-red-600"
+                >
+                  {errors.lastName}
+                </motion.p>
+              )}
+            </div>
+          </div>
+
+          {/* Email Field */}
+          <div className="mb-4">
+            <label htmlFor="email" className="block text-sm font-medium text-neutral-700 mb-2">
+              Email Address
+            </label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              value={formData.email}
+              onChange={handleInputChange('email')}
+              className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-colors ${
+                errors.email 
+                  ? 'border-red-300 bg-red-50' 
+                  : 'border-neutral-300 hover:border-neutral-400'
+              }`}
+              placeholder="john@example.com"
+              disabled={isLoading}
+            />
+            {errors.email && (
+              <motion.p
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="mt-1 text-sm text-red-600"
+              >
+                {errors.email}
+              </motion.p>
+            )}
+          </div>
+
+          {/* Account Type */}
+          <div className="mb-4">
+            <label htmlFor="role" className="block text-sm font-medium text-neutral-700 mb-2">
+              Account Type
+            </label>
+            <select
+              id="role"
+              name="role"
+              value={formData.role}
+              onChange={handleInputChange('role')}
+              className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-colors"
+              disabled={isLoading}
+            >
+              <option value={UserRole.BUYER}>Personal Shopping Account</option>
+              <option value={UserRole.SELLER}>Business Seller Account</option>
+            </select>
+          </div>
+
+          {/* Password Field */}
+          <div className="mb-4">
+            <label htmlFor="password" className="block text-sm font-medium text-neutral-700 mb-2">
+              Password
+            </label>
+            <div className="relative">
+              <input
+                id="password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                required
+                value={formData.password}
+                onChange={handleInputChange('password')}
+                className={`w-full px-4 py-3 pr-12 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-colors ${
+                  errors.password 
+                    ? 'border-red-300 bg-red-50' 
+                    : 'border-neutral-300 hover:border-neutral-400'
+                }`}
+                placeholder="Create a strong password"
+                disabled={isLoading}
+              />
+              <button
+                type="button"
+                onClick={togglePasswordVisibility}
+                className="absolute inset-y-0 right-0 flex items-center pr-3 text-neutral-400 hover:text-neutral-600"
+                disabled={isLoading}
+              >
+                {showPassword ? (
+                  <EyeSlashIcon className="w-5 h-5" />
+                ) : (
+                  <EyeIcon className="w-5 h-5" />
+                )}
+              </button>
+            </div>
+            
+            {/* Password Strength Indicator */}
+            {formData.password && (
+              <div className="mt-2">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs text-neutral-600">Password strength</span>
+                  <span className={`text-xs font-medium ${
+                    passwordStrength >= 75 ? 'text-green-600' :
+                    passwordStrength >= 50 ? 'text-yellow-600' :
+                    passwordStrength >= 25 ? 'text-orange-600' :
+                    'text-red-600'
+                  }`}>
+                    {getPasswordStrengthText()}
+                  </span>
+                </div>
+                <div className="w-full bg-neutral-200 rounded-full h-2">
+                  <div
+                    className={`h-2 rounded-full transition-all duration-300 ${getPasswordStrengthColor()}`}
+                    style={{ width: `${passwordStrength}%` }}
+                  />
+                </div>
+              </div>
+            )}
+            
+            {errors.password && (
+              <motion.p
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="mt-1 text-sm text-red-600"
+              >
+                {errors.password}
+              </motion.p>
+            )}
+          </div>
+
+          {/* Confirm Password Field */}
+          <div className="mb-6">
+            <label htmlFor="confirmPassword" className="block text-sm font-medium text-neutral-700 mb-2">
+              Confirm Password
+            </label>
+            <div className="relative">
+              <input
+                id="confirmPassword"
+                name="confirmPassword"
+                type={showConfirmPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                required
+                value={formData.confirmPassword}
+                onChange={handleInputChange('confirmPassword')}
+                className={`w-full px-4 py-3 pr-12 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-colors ${
+                  errors.confirmPassword 
+                    ? 'border-red-300 bg-red-50' 
+                    : 'border-neutral-300 hover:border-neutral-400'
+                }`}
+                placeholder="Confirm your password"
+                disabled={isLoading}
+              />
+              <button
+                type="button"
+                onClick={toggleConfirmPasswordVisibility}
+                className="absolute inset-y-0 right-0 flex items-center pr-3 text-neutral-400 hover:text-neutral-600"
+                disabled={isLoading}
+              >
+                {showConfirmPassword ? (
+                  <EyeSlashIcon className="w-5 h-5" />
+                ) : (
+                  <EyeIcon className="w-5 h-5" />
+                )}
+              </button>
+              {errors.confirmPassword && (
+                <motion.p
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="mt-1 text-sm text-red-600"
+                >
+                  {errors.confirmPassword}
+                </motion.p>
+              )}
+            </div>
+          </div>
+
+          {/* Checkboxes */}
+          <div className="space-y-4 mb-6">
+            <label className="flex items-start">
+              <input
+                type="checkbox"
+                checked={formData.agreeToTerms}
+                onChange={handleInputChange('agreeToTerms')}
+                className={`mt-1 w-4 h-4 text-primary-600 border-neutral-300 rounded focus:ring-primary-500 ${
+                  errors.agreeToTerms ? 'border-red-300' : ''
+                }`}
+                disabled={isLoading}
+              />
+              <span className="ml-3 text-sm text-neutral-700">
+                I agree to the{' '}
+                <Link to="/terms" className="text-primary-600 hover:text-primary-700 font-medium">
+                  Terms of Service
+                </Link>{' '}
+                and{' '}
+                <Link to="/privacy" className="text-primary-600 hover:text-primary-700 font-medium">
+                  Privacy Policy
+                </Link>
+                <span className="text-red-500 ml-1">*</span>
+              </span>
+            </label>
+            {errors.agreeToTerms && (
+              <motion.p
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="ml-7 text-sm text-red-600"
+              >
+                {errors.agreeToTerms}
+              </motion.p>
+            )}
+
+            <label className="flex items-start">
+              <input
+                type="checkbox"
+                checked={formData.marketingConsent}
+                onChange={handleInputChange('marketingConsent')}
+                className="mt-1 w-4 h-4 text-primary-600 border-neutral-300 rounded focus:ring-primary-500"
+                disabled={isLoading}
+              />
+              <span className="ml-3 text-sm text-neutral-700">
+                I'd like to receive promotional emails about deals, new products, and special offers.
+              </span>
+            </label>
+          </div>
+
+          {/* Submit Button */}
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="w-full flex items-center justify-center px-4 py-3 bg-primary-600 text-white font-medium rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            {isLoading ? (
+              <>
+                <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                </svg>
+                Creating Account...
+              </>
+            ) : (
+              'Create Account'
+            )}
+          </button>
+        </motion.form>
+
+        {/* Sign In Link */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.5, delay: 0.4 }}
+          className="mt-8 text-center"
+        >
+          <p className="text-sm text-neutral-600">
+            Already have an account?{' '}
+            <Link 
+              to="/login" 
+              className="font-medium text-primary-600 hover:text-primary-700"
+            >
+              Sign in
+            </Link>
+          </p>
+        </motion.div>
+
+        {/* Security Notice */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.5, delay: 0.5 }}
+          className="mt-6 text-center"
+        >
+          <p className="text-xs text-neutral-500">
+            🔒 Your personal information is encrypted and secure
+          </p>
+        </motion.div>
+      </div>
+    </>
+  );
+};
+
+export default Register;

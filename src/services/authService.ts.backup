@@ -1,0 +1,395 @@
+import { apolloClient } from './apollo';
+import {
+  LoginDocument,
+  RegisterUserDocument,
+  LogoutDocument,
+  GetMeDocument,
+  UpdateMeDocument,
+  ChangePasswordDocument,
+  InitiatePasswordResetDocument,
+  CompletePasswordResetDocument,
+  SendVerificationEmailDocument,
+  VerifyEmailDocument,
+  type LoginMutation,
+  type LoginMutationVariables,
+  type RegisterUserMutation,
+  type RegisterUserMutationVariables,
+  type LogoutMutation,
+  type GetMeQuery,
+  type UpdateMeMutation,
+  type UpdateMeMutationVariables,
+  type ChangePasswordMutation,
+  type ChangePasswordMutationVariables,
+  type InitiatePasswordResetMutation,
+  type InitiatePasswordResetMutationVariables,
+  type CompletePasswordResetMutation,
+  type CompletePasswordResetMutationVariables,
+  type SendVerificationEmailMutation,
+  type SendVerificationEmailMutationVariables,
+  type VerifyEmailMutation,
+  type VerifyEmailMutationVariables,
+  UserRole,
+  type LoginInput,
+  type UserInput,
+  type UpdateUserInput,
+  type InitiatePasswordResetInput,
+  type CompletePasswordResetInput,
+} from '../generated/graphql';
+
+export class AuthService {
+  private static readonly TOKEN_KEY = 'token';
+  private static readonly USER_KEY = 'user';
+
+  /**
+   * Login user with email and password
+   */
+  static async login(credentials: LoginInput) {
+    try {
+      const result = await apolloClient.mutate<LoginMutation, LoginMutationVariables>({
+        mutation: LoginDocument,
+        variables: { data: credentials },
+      });
+
+      if (result.data?.login) {
+        // Store token
+        this.setToken(result.data.login);
+        
+        // Fetch user profile
+        const userResult = await this.getCurrentUser();
+        if (userResult.success && userResult.data) {
+          this.setUser(userResult.data);
+        }
+
+        return {
+          success: true,
+          data: {
+            token: result.data.login,
+            user: userResult.data,
+          },
+          error: null,
+        };
+      }
+
+      return {
+        success: false,
+        data: null,
+        error: 'Login failed',
+      };
+    } catch (error) {
+      console.error('Login error:', error);
+      return {
+        success: false,
+        data: null,
+        error: error instanceof Error ? error.message : 'Login failed',
+      };
+    }
+  }
+
+  /**
+   * Register new user
+   */
+  static async register(userData: UserInput) {
+    try {
+      const result = await apolloClient.mutate<RegisterUserMutation, RegisterUserMutationVariables>({
+        mutation: RegisterUserDocument,
+        variables: { data: userData },
+      });
+
+      return {
+        success: true,
+        data: result.data?.registerUser,
+        error: null,
+      };
+    } catch (error) {
+      console.error('Registration error:', error);
+      return {
+        success: false,
+        data: null,
+        error: error instanceof Error ? error.message : 'Registration failed',
+      };
+    }
+  }
+
+  /**
+   * Logout user
+   */
+  static async logout() {
+    try {
+      await apolloClient.mutate<LogoutMutation>({
+        mutation: LogoutDocument,
+      });
+
+      // Clear local storage
+      this.clearAuth();
+      
+      // Clear Apollo cache
+      await apolloClient.clearStore();
+
+      return {
+        success: true,
+        data: true,
+        error: null,
+      };
+    } catch (error) {
+      console.error('Logout error:', error);
+      
+      // Even if the server request fails, clear local auth
+      this.clearAuth();
+      await apolloClient.clearStore();
+      
+      return {
+        success: true,
+        data: true,
+        error: null,
+      };
+    }
+  }
+
+  /**
+   * Get current user profile
+   */
+  static async getCurrentUser() {
+    try {
+      const result = await apolloClient.query<GetMeQuery>({
+        query: GetMeDocument,
+        fetchPolicy: 'cache-first',
+      });
+
+      return {
+        success: true,
+        data: result.data?.me || null,
+        error: null,
+      };
+    } catch (error) {
+      console.error('Get current user error:', error);
+      return {
+        success: false,
+        data: null,
+        error: error instanceof Error ? error.message : 'Failed to fetch user',
+      };
+    }
+  }
+
+  /**
+   * Update current user profile
+   */
+  static async updateProfile(userData: UpdateUserInput) {
+    try {
+      const result = await apolloClient.mutate<UpdateMeMutation, UpdateMeMutationVariables>({
+        mutation: UpdateMeDocument,
+        variables: { data: userData },
+      });
+
+      if (result.data?.updateMe) {
+        this.setUser(result.data.updateMe);
+      }
+
+      return {
+        success: true,
+        data: result.data?.updateMe,
+        error: null,
+      };
+    } catch (error) {
+      console.error('Profile update error:', error);
+      return {
+        success: false,
+        data: null,
+        error: error instanceof Error ? error.message : 'Profile update failed',
+      };
+    }
+  }
+
+  /**
+   * Change password
+   */
+  static async changePassword(currentPassword: string, newPassword: string) {
+    try {
+      const result = await apolloClient.mutate<ChangePasswordMutation, ChangePasswordMutationVariables>({
+        mutation: ChangePasswordDocument,
+        variables: { currentPassword, newPassword },
+      });
+
+      return {
+        success: true,
+        data: result.data?.changePassword,
+        error: null,
+      };
+    } catch (error) {
+      console.error('Change password error:', error);
+      return {
+        success: false,
+        data: null,
+        error: error instanceof Error ? error.message : 'Password change failed',
+      };
+    }
+  }
+
+  /**
+   * Initiate password reset
+   */
+  static async initiatePasswordReset(data: InitiatePasswordResetInput) {
+    try {
+      const result = await apolloClient.mutate<InitiatePasswordResetMutation, InitiatePasswordResetMutationVariables>({
+        mutation: InitiatePasswordResetDocument,
+        variables: { data },
+      });
+
+      return {
+        success: true,
+        data: result.data?.initiatePasswordReset,
+        error: null,
+      };
+    } catch (error) {
+      console.error('Password reset initiation error:', error);
+      return {
+        success: false,
+        data: null,
+        error: error instanceof Error ? error.message : 'Password reset failed',
+      };
+    }
+  }
+
+  /**
+   * Complete password reset
+   */
+  static async completePasswordReset(data: CompletePasswordResetInput) {
+    try {
+      const result = await apolloClient.mutate<CompletePasswordResetMutation, CompletePasswordResetMutationVariables>({
+        mutation: CompletePasswordResetDocument,
+        variables: { data },
+      });
+
+      return {
+        success: true,
+        data: result.data?.completePasswordReset,
+        error: null,
+      };
+    } catch (error) {
+      console.error('Password reset completion error:', error);
+      return {
+        success: false,
+        data: null,
+        error: error instanceof Error ? error.message : 'Password reset failed',
+      };
+    }
+  }
+
+  /**
+   * Send verification email
+   */
+  static async sendVerificationEmail(email: string) {
+    try {
+      const result = await apolloClient.mutate<SendVerificationEmailMutation, SendVerificationEmailMutationVariables>({
+        mutation: SendVerificationEmailDocument,
+        variables: { email },
+      });
+
+      return {
+        success: true,
+        data: result.data?.sendVerificationEmail,
+        error: null,
+      };
+    } catch (error) {
+      console.error('Send verification email error:', error);
+      return {
+        success: false,
+        data: null,
+        error: error instanceof Error ? error.message : 'Failed to send verification email',
+      };
+    }
+  }
+
+  /**
+   * Verify email with token
+   */
+  static async verifyEmail(token: string) {
+    try {
+      const result = await apolloClient.mutate<VerifyEmailMutation, VerifyEmailMutationVariables>({
+        mutation: VerifyEmailDocument,
+        variables: { token },
+      });
+
+      return {
+        success: true,
+        data: result.data?.verifyEmail,
+        error: null,
+      };
+    } catch (error) {
+      console.error('Email verification error:', error);
+      return {
+        success: false,
+        data: null,
+        error: error instanceof Error ? error.message : 'Email verification failed',
+      };
+    }
+  }
+
+  // Token management
+  static setToken(token: string) {
+    localStorage.setItem(this.TOKEN_KEY, token);
+  }
+
+  static getToken(): string | null {
+    return localStorage.getItem(this.TOKEN_KEY);
+  }
+
+  static removeToken() {
+    localStorage.removeItem(this.TOKEN_KEY);
+  }
+
+  // User management
+  static setUser(user: any) {
+    localStorage.setItem(this.USER_KEY, JSON.stringify(user));
+  }
+
+  static getUser() {
+    const userJson = localStorage.getItem(this.USER_KEY);
+    return userJson ? JSON.parse(userJson) : null;
+  }
+
+  static removeUser() {
+    localStorage.removeItem(this.USER_KEY);
+  }
+
+  // Auth state management
+  static isAuthenticated(): boolean {
+    return !!this.getToken();
+  }
+
+  static clearAuth() {
+    this.removeToken();
+    this.removeUser();
+  }
+
+  static hasRole(requiredRole: UserRole): boolean {
+    const user = this.getUser();
+    if (!user) return false;
+    
+    // Role hierarchy: ADMIN > SELLER > BUYER
+    const roleHierarchy = {
+      [UserRole.ADMIN]: 3,
+      [UserRole.SELLER]: 2,
+      [UserRole.BUYER]: 1,
+    };
+
+    const userRoleLevel = roleHierarchy[user.role as UserRole] || 0;
+    const requiredRoleLevel = roleHierarchy[requiredRole] || 0;
+
+    return userRoleLevel >= requiredRoleLevel;
+  }
+
+  static initializeAuth() {
+    const token = this.getToken();
+    if (token) {
+      // Token exists, but we should verify it's still valid
+      this.getCurrentUser().then(result => {
+        if (!result.success) {
+          // Token is invalid, clear auth
+          this.clearAuth();
+        }
+      });
+    }
+  }
+}
+
+export default AuthService;

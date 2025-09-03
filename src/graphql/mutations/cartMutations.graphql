@@ -1,0 +1,61 @@
+# Import fragments
+#import "../fragments/cartFragments.graphql"
+
+# Cart Mutations
+mutation AddToCart(
+  $productId: ID!,
+  $variantId: ID!,
+  $qty: Int!,
+  $unitPrice: Int!,
+  $currency: String!,
+  $attributes: JSONObject
+) {
+  addToCart(
+    productId: $productId,
+    variantId: $variantId,
+    qty: $qty,
+    unitPrice: $unitPrice,
+    currency: $currency,
+    attributes: $attributes
+  ) {
+    ...CartDetails
+  }
+}
+
+mutation UpdateCartItemQuantity($itemId: ID!, $qty: Int!) {
+  updateCartItemQuantity(itemId: $itemId, qty: $qty) {
+    ...CartDetails
+  }
+}
+
+mutation RemoveCartItem($itemId: ID!) {
+  removeCartItem(itemId: $itemId) {
+    ...CartDetails
+  }
+}
+
+mutation ClearCart {
+  clearCart {
+    ...CartDetails
+  }
+}
+
+mutation LockCart($ttlSeconds: Int = 900) {
+  lockCart(ttlSeconds: $ttlSeconds)
+}
+
+mutation UnlockCart {
+  unlockCart
+}
+
+mutation SyncCart {
+  syncCart {
+    ...CartDetails
+  }
+}
+
+mutation ConvertCartCurrency($newCurrency: String!) {
+  convertCartCurrency(newCurrency: $newCurrency) {
+    ...CartDetails
+  }
+}

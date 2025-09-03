@@ -1,0 +1,202 @@
+import { ApolloClient, InMemoryCache, createHttpLink, from } from '@apollo/client';
+import { setContext } from '@apollo/client/link/context';
+import { onError } from '@apollo/client/link/error';
+import { RetryLink } from '@apollo/client/link/retry';
+import { EnhancedAuthService } from './enhancedAuthService';
+
+// HTTP Link
+const httpLink = createHttpLink({
+  uri: process.env.REACT_APP_GRAPHQL_URI || 'http://localhost:4000/graphql',
+});
+
+// Enhanced Auth Link with automatic token refresh
+const authLink = setContext(async (_, { headers }) => {
+  let token = EnhancedAuthService.getAccessToken();
+  
+  // Check if token is expired and try to refresh
+  if (token && EnhancedAuthService.isTokenExpired()) {
+    console.log('Token expired, attempting refresh...');
+    const refreshed = await EnhancedAuthService.refreshAccessToken();
+    if (refreshed) {
+      token = EnhancedAuthService.getAccessToken();
+    } else {
+      console.warn('Token refresh failed, user will need to login again');
+      token = null;
+    }
+  }
+  
+  return {
+    headers: {
+      ...headers,
+      authorization: token ? `Bearer ${token}` : "",
+      'x-device-id': EnhancedAuthService.getSessionId() || `web-${Date.now()}`,
+    }
+  }
+});
+
+// Enhanced Error Link with token refresh retry
+const errorLink = onError((errorResponse: any) => {
+  const { graphQLErrors, networkError, operation, forward } = errorResponse;
+  
+  if (graphQLErrors) {
+    for (const error of graphQLErrors) {
+      console.error(
+        `[GraphQL error]: Message: ${error.message}, Location: ${error.locations}, Path: ${error.path}`
+      );
+      
+      // Handle authentication errors
+      if (error.extensions?.code === 'UNAUTHENTICATED' || 
+          error.extensions?.code === 'TOKEN_EXPIRED' ||
+          error.message.includes('Unauthorized') || 
+          error.message.includes('Token expired')) {
+        
+        // Try to refresh token before giving up
+        return EnhancedAuthService.refreshAccessToken()
+          .then((refreshed) => {
+            if (refreshed) {
+              // Retry the operation with the new token
+              const oldHeaders = operation.getContext().headers;
+              operation.setContext({
+                headers: {
+                  ...oldHeaders,
+                  authorization: `Bearer ${EnhancedAuthService.getAccessToken()}`,
+                }
+              });
+              return forward(operation);
+            } else {
+              // Refresh failed, redirect to login
+              EnhancedAuthService.clearAuth();
+              window.location.href = '/login';
+              return;
+            }
+          })
+          .catch(() => {
+            EnhancedAuthService.clearAuth();
+            window.location.href = '/login';
+          });
+      }
+    }
+  }
+  
+  if (networkError) {
+    console.error(`[Network error]: ${networkError}`);
+    
+    // Handle network authentication errors
+    if ('statusCode' in networkError && networkError.statusCode === 401) {
+      // Try token refresh on 401
+      return EnhancedAuthService.refreshAccessToken()
+        .then((refreshed) => {
+          if (refreshed) {
+            const oldHeaders = operation.getContext().headers;
+            operation.setContext({
+              headers: {
+                ...oldHeaders,
+                authorization: `Bearer ${EnhancedAuthService.getAccessToken()}`,
+              }
+            });
+            return forward(operation);
+          } else {
+            EnhancedAuthService.clearAuth();
+            window.location.href = '/login';
+            return;
+          }
+        })
+        .catch(() => {
+          EnhancedAuthService.clearAuth();
+          window.location.href = '/login';
+        });
+    }
+  }
+});
+
+// Retry Link for network errors
+const retryLink = new RetryLink({
+  delay: {
+    initial: 300,
+    max: Infinity,
+    jitter: true,
+  },
+  attempts: {
+    max: 3,
+    retryIf: (error, _operation) => !!error,
+  },
+});
+
+// Apollo Client
+export const apolloClient = new ApolloClient({
+  link: from([errorLink, retryLink, authLink, httpLink]),
+  cache: new InMemoryCache({
+    typePolicies: {
+      Product: {
+        keyFields: ['id'],
+        fields: {
+          variants: {
+            merge: false, // Replace the array entirely
+          },
+        },
+      },
+      ProductVariant: {
+        keyFields: ['id'],
+      },
+      Category: {
+        keyFields: ['id'],
+        fields: {
+          children: {
+            merge: false, // Replace the array entirely
+          },
+        },
+      },
+      User: {
+        keyFields: ['id'],
+      },
+      Cart: {
+        keyFields: ['id'],
+        fields: {
+          items: {
+            merge: false, // Replace the array entirely
+          },
+        },
+      },
+      CartItem: {
+        keyFields: ['id'],
+      },
+      Query: {
+        fields: {
+          getAllProducts: {
+            keyArgs: [],
+            merge(existing = { items: [], total: 0, hasMore: true }, incoming) {
+              return {
+                ...incoming,
+                items: [...existing.items, ...incoming.items],
+              };
+            },
+          },
+          searchProducts: {
+            keyArgs: ['input', ['query', 'category_id', 'tags', 'minPrice', 'maxPrice', 'sortBy', 'sortOrder']],
+            merge(existing = { items: [], total: 0, hasMore: true }, incoming) {
+              return {
+                ...incoming,
+                items: [...existing.items, ...incoming.items],
+              };
+            },
+          },
+        },
+      },
+    },
+  }),
+  defaultOptions: {
+    watchQuery: {
+      errorPolicy: 'all',
+      fetchPolicy: 'cache-and-network',
+    },
+    query: {
+      errorPolicy: 'all',
+      fetchPolicy: 'cache-first',
+    },
+    mutate: {
+      errorPolicy: 'all',
+    },
+  },
+});
+
+export default apolloClient;

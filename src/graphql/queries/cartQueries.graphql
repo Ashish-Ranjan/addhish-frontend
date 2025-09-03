@@ -1,0 +1,17 @@
+# Import fragments
+#import "../fragments/cartFragments.graphql"
+
+# Cart Queries
+query ViewCart {
+  viewCart {
+    ...CartDetails
+  }
+}
+
+query HasCart {
+  hasCart
+}
+
+query IsCartLocked {
+  isCartLocked
+}

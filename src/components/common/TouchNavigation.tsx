@@ -6,6 +6,7 @@ interface TouchNavigationProps {
   className?: string;
   onNavigate?: (route: string) => void;
   currentRoute?: string;
+  cartItemsCount?: number;
 }
 
 interface FloatingActionButtonProps {
@@ -41,6 +42,7 @@ export const TouchNavigation: React.FC<TouchNavigationProps> = ({
   className = '',
   onNavigate,
   currentRoute = 'home',
+  cartItemsCount = 0,
 }) => {
   const [isVisible, setIsVisible] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
@@ -50,7 +52,7 @@ export const TouchNavigation: React.FC<TouchNavigationProps> = ({
   const navItems = [
     { id: 'home', icon: '🏠', label: 'Home', route: '/home' },
     { id: 'search', icon: '🔍', label: 'Search', route: '/search' },
-    { id: 'cart', icon: '🛒', label: 'Cart', route: '/cart', badge: 3 },
+    { id: 'cart', icon: '🛒', label: 'Cart', route: '/cart', badge: cartItemsCount > 0 ? cartItemsCount : undefined },
     { id: 'wishlist', icon: '❤️', label: 'Wishlist', route: '/wishlist' },
     { id: 'profile', icon: '👤', label: 'Profile', route: '/profile' },
   ];

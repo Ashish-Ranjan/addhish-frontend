@@ -1,0 +1,29 @@
+# Import fragments
+#import "../fragments/userFragments.graphql"
+
+# User Queries
+query GetMe {
+  me {
+    ...UserProfile
+  }
+}
+
+query GetUser($id: String!) {
+  user(id: $id) {
+    ...UserProfile
+  }
+}
+
+query SearchUsers($filter: UserSearchInput!, $limit: Int = 20, $offset: Int = 0) {
+  searchUsers(filter: $filter, limit: $limit, offset: $offset) {
+    items {
+      ...UserBasic
+    }
+    total
+    hasMore
+  }
+}
+
+query GetActiveSessions {
+  getActiveSessions
+}

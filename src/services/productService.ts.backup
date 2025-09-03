@@ -1,0 +1,224 @@
+import { apolloClient } from './apollo';
+import {
+  GetAllProductsDocument,
+  GetProductDetailsDocument,
+  SearchProductsDocument,
+  GetPopularSearchTermsDocument,
+  GetSearchSuggestionsDocument,
+  TrackSearchInteractionDocument,
+  type GetAllProductsQuery,
+  type GetAllProductsQueryVariables,
+  type GetProductDetailsQuery,
+  type GetProductDetailsQueryVariables,
+  type SearchProductsQuery,
+  type SearchProductsQueryVariables,
+  type GetPopularSearchTermsQuery,
+  type GetPopularSearchTermsQueryVariables,
+  type GetSearchSuggestionsQuery,
+  type GetSearchSuggestionsQueryVariables,
+  type TrackSearchInteractionMutation,
+  type TrackSearchInteractionMutationVariables,
+  type ProductCardFragment,
+  type ProductDetailsFragment,
+  // type SearchResult, // Unused - removed to fix ESLint warning
+  type AdvancedSearchInput,
+  type SearchContext,
+  type SearchInteractionInput,
+} from '../generated/graphql';
+
+export class ProductService {
+  /**
+   * Get all products with pagination
+   */
+  static async getAllProducts(variables: GetAllProductsQueryVariables = { limit: 20, offset: 0 }) {
+    try {
+      const result = await apolloClient.query<GetAllProductsQuery, GetAllProductsQueryVariables>({
+        query: GetAllProductsDocument,
+        variables,
+      });
+      
+      return {
+        success: true,
+        data: result.data?.getAllProducts || [],
+        error: null,
+      };
+    } catch (error) {
+      console.error('Error fetching products:', error);
+      return {
+        success: false,
+        data: null,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      };
+    }
+  }
+
+  /**
+   * Get product details by ID
+   */
+  static async getProductDetails(id: string) {
+    try {
+      const result = await apolloClient.query<GetProductDetailsQuery, GetProductDetailsQueryVariables>({
+        query: GetProductDetailsDocument,
+        variables: { id },
+      });
+      
+      return {
+        success: true,
+        data: result.data?.product || null,
+        error: null,
+      };
+    } catch (error) {
+      console.error('Error fetching product details:', error);
+      return {
+        success: false,
+        data: null,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      };
+    }
+  }
+
+  /**
+   * Search products with advanced filtering
+   */
+  static async searchProducts(input: AdvancedSearchInput) {
+    try {
+      const result = await apolloClient.query<SearchProductsQuery, SearchProductsQueryVariables>({
+        query: SearchProductsDocument,
+        variables: { input },
+      });
+      
+      return {
+        success: true,
+        data: result.data?.searchProducts || [],
+        error: null,
+      };
+    } catch (error) {
+      console.error('Error searching products:', error);
+      return {
+        success: false,
+        data: null,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      };
+    }
+  }
+
+  /**
+   * Get popular search terms
+   */
+  static async getPopularSearchTerms(limit: number = 10, category?: string) {
+    try {
+      const result = await apolloClient.query<GetPopularSearchTermsQuery, GetPopularSearchTermsQueryVariables>({
+        query: GetPopularSearchTermsDocument,
+        variables: { limit, category },
+      });
+      
+      return {
+        success: true,
+        data: result.data?.getPopularSearchTerms || [],
+        error: null,
+      };
+    } catch (error) {
+      console.error('Error fetching popular search terms:', error);
+      return {
+        success: false,
+        data: null,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      };
+    }
+  }
+
+  /**
+   * Get search suggestions for autocomplete
+   */
+  static async getSearchSuggestions(prefix: string, context?: SearchContext) {
+    try {
+      const result = await apolloClient.query<GetSearchSuggestionsQuery, GetSearchSuggestionsQueryVariables>({
+        query: GetSearchSuggestionsDocument,
+        variables: { prefix, context },
+      });
+      
+      return {
+        success: true,
+        data: result.data?.getSearchSuggestions || [],
+        error: null,
+      };
+    } catch (error) {
+      console.error('Error fetching search suggestions:', error);
+      return {
+        success: false,
+        data: null,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      };
+    }
+  }
+
+  /**
+   * Track search interaction for analytics
+   */
+  static async trackSearchInteraction(input: SearchInteractionInput) {
+    try {
+      const result = await apolloClient.mutate<TrackSearchInteractionMutation, TrackSearchInteractionMutationVariables>({
+        mutation: TrackSearchInteractionDocument,
+        variables: { input },
+      });
+      
+      return {
+        success: true,
+        data: result.data?.trackSearchInteraction,
+        error: null,
+      };
+    } catch (error) {
+      console.error('Error tracking search interaction:', error);
+      return {
+        success: false,
+        data: null,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      };
+    }
+  }
+
+  /**
+   * Helper method to format price
+   */
+  static formatPrice(price: number, currency: string = 'USD'): string {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: currency,
+    }).format(price);
+  }
+
+  /**
+   * Helper method to check if product is in stock
+   */
+  static isInStock(product: ProductCardFragment | ProductDetailsFragment): boolean {
+    return product.stock > 0;
+  }
+
+  /**
+   * Helper method to get product availability status
+   */
+  static getAvailabilityStatus(product: ProductCardFragment | ProductDetailsFragment): 'in_stock' | 'low_stock' | 'out_of_stock' {
+    if (product.stock === 0) return 'out_of_stock';
+    if (product.stock <= 5) return 'low_stock';
+    return 'in_stock';
+  }
+
+  /**
+   * Helper method to get availability text
+   */
+  static getAvailabilityText(product: ProductCardFragment | ProductDetailsFragment): string {
+    const status = this.getAvailabilityStatus(product);
+    switch (status) {
+      case 'in_stock':
+        return 'In Stock';
+      case 'low_stock':
+        return `Only ${product.stock} left`;
+      case 'out_of_stock':
+        return 'Out of Stock';
+      default:
+        return 'Unknown';
+    }
+  }
+}
+
+export default ProductService;

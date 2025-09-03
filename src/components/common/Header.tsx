@@ -3,6 +3,7 @@ import { MenuItem, SearchEventHandler, User, Notification, MegaMenuCategory, Wis
 import { SearchBar } from './SearchBar';
 import AddhishLogo from '../../assets/logo/addhishCombinationMarkLogo.svg';
 import './Header.css';
+import Logo from './logo';
 
 interface HeaderProps {
   user?: User;
@@ -151,26 +152,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({
         <div className="nav-left">
           <div className="nav-logo">
             <a href="/" className="logo-link" aria-label="Addhish - Go to homepage">
-              <img 
-                src={AddhishLogo} 
-                alt="Addhish" 
-                className="logo-image"
-                width="140"
-                height="45"
-                loading="eager"
-                onError={(e) => {
-                  // Fallback to text if logo fails to load
-                  const target = e.target as HTMLImageElement;
-                  target.style.display = 'none';
-                  const parent = target.parentElement;
-                  if (parent && !parent.querySelector('.logo-fallback')) {
-                    const fallback = document.createElement('span');
-                    fallback.className = 'logo-fallback';
-                    fallback.textContent = 'Addhish';
-                    parent.appendChild(fallback);
-                  }
-                }}
-              />
+                <Logo className="logo-image hero-accent" text="Addhish" size="large" color="primary" />
             </a>
           </div>
           

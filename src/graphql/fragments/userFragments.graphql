@@ -1,0 +1,25 @@
+# User Fragments
+fragment UserBasic on User {
+  id
+  email
+  name
+  role
+  is_active
+  is_verified
+  created_at
+  last_login
+}
+
+fragment UserProfile on User {
+  id
+  email
+  name
+  mobile
+  role
+  is_active
+  is_verified
+  created_at
+  updated_at
+  last_login
+  deleted_at
+}

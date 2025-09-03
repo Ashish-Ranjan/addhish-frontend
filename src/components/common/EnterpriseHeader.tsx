@@ -1,12 +1,13 @@
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { MenuItem, SearchEventHandler, User, Notification, MegaMenuCategory, Wishlist, Cart } from '../../types';
 import { SearchBar } from './SearchBar';
-import AddhishLogo from '../../assets/logo/addhishCombinationMarkLogo.svg';
 import './Header.css';
+import Logo from './logo';
 
 interface EnterpriseHeaderProps {
   user?: User;
   cart?: Cart;
+  cartItemsCount?: number;
   wishlist?: Wishlist;
   notifications?: Notification[];
   megaMenuData?: MegaMenuCategory[];
@@ -31,6 +32,7 @@ interface EnterpriseHeaderProps {
 export const EnterpriseHeader: React.FC<EnterpriseHeaderProps> = React.memo(({
   user,
   cart,
+  cartItemsCount,
   wishlist,
   notifications = [],
   megaMenuData = [],
@@ -171,7 +173,7 @@ export const EnterpriseHeader: React.FC<EnterpriseHeaderProps> = React.memo(({
   }, [onNotificationClick, onNotificationMarkAsRead]);
 
   // Cart and Wishlist counts
-  const cartItemCount = cart?.totalItems || 0;
+  const cartItemCount = cartItemsCount ?? cart?.totalItems ?? 0;
   const wishlistItemCount = wishlist?.totalItems || 0;
 
   // Handle scroll effect
@@ -244,25 +246,7 @@ export const EnterpriseHeader: React.FC<EnterpriseHeaderProps> = React.memo(({
           <div className="nav-left">
             <div className="nav-logo">
               <a href="/" className="logo-link" aria-label="Addhish - Go to homepage">
-                <img 
-                  src={AddhishLogo} 
-                  alt="Addhish" 
-                  className="logo-image"
-                  width="140"
-                  height="45"
-                  loading="eager"
-                  onError={(e) => {
-                    const target = e.target as HTMLImageElement;
-                    target.style.display = 'none';
-                    const parent = target.parentElement;
-                    if (parent && !parent.querySelector('.logo-fallback')) {
-                      const fallback = document.createElement('span');
-                      fallback.className = 'logo-fallback';
-                      fallback.textContent = 'Addhish';
-                      parent.appendChild(fallback);
-                    }
-                  }}
-                />
+                <Logo className="logo-image hero-accent" text="Addhish" size="large" color="primary" />
               </a>
             </div>
             

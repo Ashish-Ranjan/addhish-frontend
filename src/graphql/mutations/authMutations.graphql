@@ -1,0 +1,72 @@
+# Import fragments
+#import "../fragments/userFragments.graphql"
+
+# Authentication Mutations
+mutation Login($data: LoginInput!) {
+  login(data: $data) {
+    success
+    user {
+      ...UserProfile
+    }
+    accessToken
+    refreshToken
+    sessionId
+    expiresIn
+    error
+    retryAfterSeconds
+  }
+}
+
+mutation RegisterUser($data: UserInput!) {
+  registerUser(data: $data) {
+    ...UserProfile
+  }
+}
+
+mutation Logout {
+  logout
+}
+
+mutation ChangePassword($currentPassword: String!, $newPassword: String!) {
+  changePassword(currentPassword: $currentPassword, newPassword: $newPassword)
+}
+
+mutation InitiatePasswordReset($data: InitiatePasswordResetInput!) {
+  initiatePasswordReset(data: $data)
+}
+
+mutation CompletePasswordReset($data: CompletePasswordResetInput!) {
+  completePasswordReset(data: $data)
+}
+
+mutation SendVerificationEmail($email: String!) {
+  sendVerificationEmail(email: $email)
+}
+
+mutation VerifyEmail($token: String!) {
+  verifyEmail(token: $token)
+}
+
+mutation UpdateMe($data: UpdateUserInput!) {
+  updateMe(data: $data) {
+    ...UserProfile
+  }
+}
+
+mutation RefreshToken($data: RefreshTokenInput!) {
+  refreshToken(data: $data) {
+    success
+    accessToken
+    refreshToken
+    expiresIn
+    error
+  }
+}
+
+mutation LogoutAllDevices {
+  logoutAllDevices
+}
+
+mutation RevokeSession($sessionId: String!) {
+  revokeSession(sessionId: $sessionId)
+}
